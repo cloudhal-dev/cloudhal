@@ -7,7 +7,7 @@
 import type { Actor, ContentEntry, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
 import { createTableReset, onMiniflare } from "@cloudhal/storage/testing";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prng } from "../src/body-doc/gates/edits.ts";
 import { compareNewestTree } from "../src/drift/compare.ts";
 import { canonicalJson, sha256Hex } from "../src/hash.ts";
@@ -30,7 +30,7 @@ import {
 import { SiteGraphStore } from "../src/store.ts";
 import type { StoreFactory } from "../src/testing.ts";
 import { OldBuild } from "./old-build.ts";
-import { tapped, virtualWaits } from "./snapshot-race.ts";
+import { isSnapshot, tapped, virtualWaits } from "./snapshot-race.ts";
 import { D1_LABEL, d1Backend, SQLITE_LABEL, sqliteBackend } from "./store-backends.ts";
 
 const person: Actor = { kind: "human", id: "user_patch000001", name: "Halil" };
@@ -345,6 +345,39 @@ function patchSuite(label: string, factory: StoreFactory): void {
       expect(await how()).toEqual(["patched"]);
       await old().update(id, first as { body: string });
       expect(await how()).toEqual(full("older_rev"));
+    });
+
+    it("reads in full, without the guard, after two seconds of misses", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { waits, advance } = virtualWaits();
+      const { id } = await bySlug("second");
+      await edit(id, "Mine");
+      const rival = over(sql);
+      const late = tapped(sql, async (name, q) => {
+        if (name !== "batch" || !isSnapshot(q) || !q.includes("LIMIT 1) IS ?")) return;
+        advance(500);
+        now += 1000;
+        await rival.recordOwn(siteId, save);
+      });
+      const before = { ...SNAPSHOT_READS };
+      const loser = new SiteGraphStore({
+        sql: late,
+        blobs,
+        now: () => new Date(now),
+        dirtySet: true,
+        snapshotWaits: waits,
+      });
+      const made = await loser.recordOwn(siteId, save);
+      expect(SNAPSHOT_READS.contended).toBe(before.contended + 1);
+      expect(SNAPSHOT_READS.patched).toBeGreaterThan(before.patched + 1); // the rival's
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+      const last = await newest();
+      expect(last.id).toBe(made.id);
+      expect(last.nodes).toEqual(await store.currentNodeRefs(siteId));
+      now += 1000;
+      expect(await how()).toEqual(full("head")); // it was no guarded copy
+      expect(await how()).toEqual(["patched"]);
     });
 
     it("takes no media from a bucket whose own are not recorded", async () => {

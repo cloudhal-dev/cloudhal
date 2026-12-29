@@ -259,16 +259,16 @@ describe("phase D gate on Node rooms (RFC-0058 #680)", () => {
 });
 
 /**
- * Holds the first snapshot a store makes from here on for `turns` real I/O turns, then makes it:
+ * Holds the first `recordOwn` snapshot a store makes from here on for `turns` real I/O turns, then makes it:
  * inside a room, the segment's opening snapshot (`SegmentSnapshots.opening`), so a room job that
  * awaits slow storage.
  */
 function holdFirstSnapshot(turns: number) {
-  const original = SiteGraphStore.prototype.createSnapshot;
+  const original = SiteGraphStore.prototype.recordOwn;
   const state = { held: false, released: false };
-  vi.spyOn(SiteGraphStore.prototype, "createSnapshot").mockImplementation(async function (
+  vi.spyOn(SiteGraphStore.prototype, "recordOwn").mockImplementation(async function (
     this: SiteGraphStore,
-    ...args: Parameters<SiteGraphStore["createSnapshot"]>
+    ...args: Parameters<SiteGraphStore["recordOwn"]>
   ) {
     if (!state.held) {
       state.held = true;

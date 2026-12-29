@@ -791,3 +791,54 @@ A check writes 3 rows, a repair 11 to 13. A run with no site due reads 4 rows.
 **What it shows:** one log line per finding, and `cloudhal_snapshot_checks_total` on `/api/metrics` by outcome (`same`, `drift`, `skipped`, `unreadable`, `failed`). Point 5 of "Before F" is that `drift` stays 0 for a release.
 
 **Tests.** `drift-check.test.ts` puts five kinds of writers before every storage call of the check, with and without a real drift, on SQLite and D1, and takes each condition away in turn. #787's model asks the check after its operations too.
+
+#### Implementation notes (phase D, #944)
+
+`CLOUDHAL_DIRTY_SET=on` makes `recordSave` and the new `recordOwn` patch the newest tree (`packages/core-ts/src/store/snapshot-patch.ts`). It is off by default. With it off, a scripted run of 30 writes with their snapshots sent the same 1,084 statements, with the same parameters, as before this phase.
+
+**Why the base is right.** The newest snapshot H is read first. Then one statement reads the marks, the rows without a stamp, the nodes both name (with bodies) and the site's `rev`, so all at one instant T. The batch lands only while H is still the newest, so no snapshot dropped a mark between H and T. Every node that is not as in H's tree is therefore named at T. H's root and each record that is read are checked against their hashes, and each touched bucket against the count in its entry.
+
+**What reads in full instead** (the names are those of `cloudhal_snapshot_reads_total` on `/api/metrics`):
+
+| Name | When |
+|---|---|
+| `asked` | `createSnapshot`: a person's snapshot, a publish, a rollback, operations, the daily check's repair |
+| `head` | no snapshot yet, or `working` is not 1: a release, a publish with held nodes, an unguarded save, an older build's snapshot |
+| `whole_site` | a `'*'` stands |
+| `too_many` | more than 500 marks and unstamped rows together; their bodies are then not read |
+| `older_rev` | a node's `rev` is below the one in H's tree |
+| `records` | the root, a record's hash or a bucket's count is wrong |
+| `media` | a file that did not change has no media rows in its bucket (an import or an older build, until the backfill) |
+| `contended` | the 2 s of A4 are over |
+
+**A missing record is not healed by a full read.** The full read needs H's whole tree for the diff, so the save fails, as it does today, and the marks stay. A missing record that a patch does not touch is copied by name; only the daily check reports it (`unreadable`). With the switch on, such a loss can therefore stay unseen for up to a day, where a full read fails at once.
+
+**Different from the design:**
+
+- `media`, the hash checks and the count are not in A2.
+- An operation's snapshots (rename a field, merge terms) read in full, because their callers use the refs.
+- The switch does not reach the playground, or the stores that the scheduler and the daily check open for themselves. They take no automatic saves.
+- An unknown value counts as off on Cloudflare and Node, and stops the start of the self-host image, as `CLOUDHAL_GC` does.
+
+**Turning it on and off.** Marks, stamps and `working` are written either way, so nothing has to be prepared or cleaned up. Only rows from before migration 0054 differ: with the switch on, each snapshot stamps up to 500 of them. A site of 5,000 such nodes reads in full about ten times, and then patches.
+
+**Cost per save.** One agent, one article, medians of 30 saves, D1's own counts in Miniflare; the write and the snapshot are separate:
+
+| Nodes | Rows read, off | Rows read, on | Rows written, off and on | Statements, off | Statements, on |
+|---|---|---|---|---|---|
+| 100 | 22 + 281 | 20 + 22 | 4 + 10 | 11 + 8 | 11 + 8 |
+| 1,000 | 22 + 1,523 | 20 + 22 | 4 + 10 | 11 + 10 | 11 + 8 |
+| 5,000 | 20 + 5,530 | 22 + 22 | 4 + 10 | 11 + 10 | 11 + 8 |
+
+A save reads 42 to 44 rows at every size. That meets point 1 of "Before F" (flat, at most 60; the prototype's was 39). It writes 14 rows, one more than the prototype.
+
+With 20 agents on one site of 1,000 nodes and 10 ms added per call (one run of three rounds), a snapshot read 156 rows on average instead of 1,650, because one snapshot carries several agents' marks. There were no unguarded snapshots, forked parents or repeated history rows. The times in that run (p95 485 ms against 971) come from a busy machine and decide nothing.
+
+**Tests.**
+
+- `dirty-set-model.test.ts` runs #787's model with the switch on, and with it changing at random. After every step each snapshot's tree must equal the tree built from all its refs, and the site at the instant its marks were read. Releases, imports, squash, the sweep, files, deletions and an older build happen in between. CI runs 8 seeds of each; 300 of each passed once, with 10,979 patched snapshots. The same steps with the switch on, off and changing give the same rows.
+- Nine deliberate breaks of the patching are each noticed there.
+- `dirty-set-mixed.test.ts` interleaves an older build with two marking writers, call by call. The history keeps at most nodes that the older build deleted, and the daily check finds and repairs each. 600 seeds passed once; CI runs 60.
+- `snapshot-patch.test.ts` covers every row of the table above.
+
+**Left open:** A7's case, an older build that deletes a node and takes no snapshot, is as A7 describes it. No number here is from real D1 (point 6 of "Before F").
