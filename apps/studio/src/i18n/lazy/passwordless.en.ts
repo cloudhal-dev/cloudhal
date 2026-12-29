@@ -31,7 +31,7 @@ export const messages = {
       ownerMissing:
         "Make somebody an Administrator, or set up email on the server. Then try again.",
       browser: "A browser that can use passkeys.",
-      browserMissing: "This one can't. Open Studio in another browser.",
+      browserMissing: "This browser can't use passkeys. Open Studio in another one.",
       changes: "What changes",
       stops: "Your password stops working at once, for you and for anybody who knows it.",
       /** {section}: the title of the Account page's list of sessions. */
@@ -64,7 +64,7 @@ export const messages = {
       setDescription: "You can then sign in with it too. Your passkeys keep working.",
       lockedTitle: "If you sign out now, you can't sign in again",
       locked:
-        "You have no password, and your passkeys don't work here: passkeys are off, or this Studio moved to another address. Get back in as described below, and set a password.",
+        "You have no password, and your passkeys don't work here: passkeys are off, or this Studio moved to another address. How to get back in is described below.",
     },
     errors: {
       unavailable: "Passkeys are now off on this Studio, so your password has to stay on.",
@@ -85,7 +85,7 @@ export const messages = {
         "{count, plural, one {Their passkey stops working at once.} other {All # of their passkeys stop working at once.}} They have no password, so they need a reset link to get back in.",
       removeLink: "You get that link here, once. It works for one hour.",
       revealTitle: "Passkeys removed: pass on the reset link",
-      reveal: "{name} is signed out everywhere and sets a password with this link.",
+      reveal: "{name} is signed out everywhere and can set a password with this link.",
       mailed: "We emailed the link to {email}.",
       notMailed: "The link was not emailed. Send it to {name} privately, in a direct message.",
       ownerNeeds:

@@ -33,10 +33,16 @@ export function PasswordlessAccount({ on }: { on: boolean }) {
       description={t("passwordless.account.description")}
       aside={<Badge variant="info">{t("passwordless.badge")}</Badge>}
       footer={
-        canSet && (
+        canSet ? (
           <Button variant="secondary" onClick={() => setSetting(true)}>
             {t("passwordless.account.set")}
           </Button>
+        ) : (
+          !locked && (
+            <Text variant="secondary" size="sm">
+              {t("passwordless.dialog.browserMissing")}
+            </Text>
+          )
         )
       }
     >

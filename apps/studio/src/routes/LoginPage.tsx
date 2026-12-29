@@ -12,7 +12,7 @@ import {
 } from "../components/RememberedAccounts.tsx";
 import { usePasskeySignIn } from "../components/usePasskeySignIn.ts";
 import { useRememberedLogin } from "../components/useRememberedLogin.ts";
-import { useT } from "../i18n/index.tsx";
+import { type TFunction, useT } from "../i18n/index.tsx";
 import { authClient } from "../lib/auth.ts";
 import { safeRedirect } from "../lib/login-redirect.ts";
 
@@ -154,14 +154,7 @@ export function LoginPage() {
           } as { email: string; password: string });
     setBusy(false);
     if (result.error) {
-      // RFC-0060 P4: one sentence for every address, whether it has a password, or an account.
-      setError(
-        mode === "signin" && result.error.code === WRONG_PASSWORD
-          ? passkey.offered
-            ? t("passkeys.signIn.wrongPassword")
-            : t("passkeys.signIn.wrongPasswordOnly")
-          : (result.error.message ?? t("auth.failed")),
-      );
+      setError(failureText(t, result.error, passkey.offered));
       passkey.resume();
       return;
     }
@@ -247,10 +240,7 @@ export function LoginPage() {
                 onRememberChange={saved.setRemember}
               />
             )}
-            <ErrorBanner
-              title={mode === "signin" ? t("auth.failed") : undefined}
-              error={error === undefined ? undefined : new Error(error)}
-            />
+            <ErrorBanner error={error && new Error(error)} />
             <Button type="submit" variant="primary" loading={busy} className="w-full">
               {mode === "signup" ? t("auth.createAccount") : t("auth.signIn")}
               {mode === "signin" && passkey.lastUsed === "email" && <LastUsedBadge />}
@@ -261,6 +251,18 @@ export function LoginPage() {
       </form>
     </AuthLayout>
   );
+}
+
+/** RFC-0060 P4: one sentence for every address, whether it has a password, or an account at all. */
+function failureText(
+  t: TFunction<"passkeys">,
+  error: { code?: string | undefined; message?: string | undefined },
+  passkeysOffered: boolean,
+): string {
+  if (error.code !== WRONG_PASSWORD) return error.message || t("auth.failed");
+  return passkeysOffered
+    ? t("passkeys.signIn.wrongPassword")
+    : t("passkeys.signIn.wrongPasswordOnly");
 }
 
 /** A fresh deployment's owner, arrived with the setup link. */
