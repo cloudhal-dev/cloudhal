@@ -297,6 +297,44 @@ SELECT 'snap_far' || i, ?, CASE i WHEN 1 THEN ? ELSE 'snap_far' || (i - 1) END, 
         expect(await of(first, a)).toEqual({ id: home.id, author: ada });
       });
 
+      it("a publish that leaves out held nodes names its publisher for their own changes", async () => {
+        const service = new ReleaseService({ graph: store, now: () => new Date(now) });
+        const entry = await post();
+        const live = await store.createSnapshot(siteId, { actor: person, reason: "publish" });
+        await store.publish((await store.getSite(siteId)) as Site, live.id);
+        await entryTitle(bob, "Bob's, held");
+        const { release } = await service.create({
+          siteId,
+          set: [entry.id],
+          createdBy: person,
+          when: { at: new Date(now + DAY).toISOString() },
+        });
+        const by = { id: person.id, name: "Mira" };
+        const approval = { kind: "person", by, at: new Date(now).toISOString() } as const;
+        await service.schedule(siteId, release.id, { expectedRev: release.rev, approval });
+        const draft = await snap(ada);
+        await title(person, "The publisher's own");
+        now += MINUTE;
+        const next = await store.createSnapshot(siteId, { actor: person, reason: "publish" });
+        await store.publish((await store.getSite(siteId)) as Site, next.id);
+        const row = await sql.get<{ working: number; published: number }>(
+          "SELECT working, published FROM snapshots WHERE id = ?",
+          [next.id],
+        );
+        expect(row).toEqual({ working: 0, published: 1 });
+        const { authors } = await diffWithAuthors(store, live.id, next.id);
+        expect(authors?.find((x) => x.id === home.id)).toEqual({ id: home.id, author: person });
+        expect(authors?.find((x) => x.id === entry.id)).toBeUndefined();
+        // Against the draft, the held article is back at its live version, which Bob did not write.
+        const back = await of(draft, next.id, entry.id);
+        expect(back?.author).not.toEqual(bob);
+        // The next snapshot has all of the working copy again, Bob's article too.
+        const after = await snap(ada);
+        expect(await store.currentNodeRefs(siteId)).toEqual(
+          (await store.getSnapshot(after))?.nodes,
+        );
+      });
+
       it("a release: each version it puts live is its writer's", async () => {
         const service = new ReleaseService({ graph: store, now: () => new Date(now) });
         const entry = await post();

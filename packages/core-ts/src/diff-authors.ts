@@ -57,7 +57,7 @@ const recorded = (
   h: string,
   s: string,
 ) => `json_extract(${h}.actor, '$.id') <> '${UNKNOWN_WRITER.id}'
-      AND (${s}.working = 1 OR ${s}.published = 0
+      AND (${s}.working IS NOT NULL OR ${s}.published = 0
         OR json_extract(${h}.actor, '$.id') <> json_extract(${s}.body, '$.actor.id'))`;
 
 /** One row per node and author in the snapshots given, with the latest change of that author. */
