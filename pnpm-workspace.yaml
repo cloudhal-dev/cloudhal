@@ -95,7 +95,7 @@ catalog:
   happy-dom: ^21.0.4
   web-vitals: 6.2.3
   temporal-polyfill: 1.0.9
-  rrule-temporal: 2.3.0
+  rrule-temporal: 2.3.2
 
 # Native build scripts must be explicitly approved (pnpm 12 `allowBuilds`).
 allowBuilds:
