@@ -258,12 +258,19 @@ async function finish(
 /** The top-level bucket of a node id: the first byte of its hash. */
 export const topKeyOf = async (id: string): Promise<string> => (await idKey(id)).slice(0, 2);
 
+/** A bucket to patch holds more or fewer refs than its manifest counts. */
+export class PartialBucketError extends Error {
+  constructor(key: string) {
+    super(`snapshot bucket ${key} is not loaded in full`);
+  }
+}
+
 /**
  * `base` with the refs of `changes` in place of its own (undefined: the node is gone), RFC-0059
  * amendment A2, #944. `base` needs the leaves of the buckets the changed ids fall in; every other
  * bucket keeps its entry unread. The answer is what {@link buildTree} makes of all the refs: the
  * same function builds each touched bucket from its whole list, so it splits, joins and vanishes
- * alike. Throws when a touched bucket is not there in full.
+ * alike. Throws {@link PartialBucketError} when a touched bucket is not there in full.
  */
 export async function patchTree(
   base: LoadedTree,
@@ -285,8 +292,7 @@ export async function patchTree(
   const entries = new Map(base.manifest.buckets.map((e) => [e[0], e]));
   const sink: Sink = { writes: [], leaves: new Map(), leafHashes: new Map() };
   for (const [top, refs] of touched) {
-    if ((held.get(top) ?? 0) !== (entries.get(top)?.[2] ?? 0))
-      throw new Error(`snapshot bucket ${top} is not loaded in full`);
+    if ((held.get(top) ?? 0) !== (entries.get(top)?.[2] ?? 0)) throw new PartialBucketError(top);
     refs.sort((a, b) => byId({ id: a[0] }, { id: b[0] }));
     if (refs.length === 0) entries.delete(top);
     else entries.set(top, await topEntry(top, refs, { parent: base, keys, maxRefs }, sink));

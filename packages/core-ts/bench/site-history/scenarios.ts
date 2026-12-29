@@ -14,7 +14,7 @@ export interface Options {
   readonly seconds: number;
   readonly rttMs: number;
   readonly snapshots: number;
-  /** The arms `crowd` runs (`--arms=today`); all of them by default. */
+  /** The arms `saves` and `crowd` run (`--arms=today`); all of them by default. */
   readonly arms: readonly Arm[];
 }
 
@@ -84,6 +84,7 @@ const SAVE_COLUMNS = [
   "snapshot",
   "snapshot, median of each third",
   "calls (write + snapshot)",
+  "statements, same split",
   "snapshot's calls in turn",
   "rows read: write + snapshot in D1 + in object",
   "rows written, same split",
@@ -96,20 +97,21 @@ const FAR_MS = 50;
 export async function saves(bench: Bench, o: Options): Promise<string> {
   const rows: (string | number)[][] = [];
   for (const nodes of o.sizes) {
-    const sites = await seedArms(bench, nodes, o.bodyBytes);
-    const got: Record<Arm, Measured[]> = { before: [], today: [], "dirty-d1": [], object: [] };
-    const far: Record<Arm, number[]> = { before: [], today: [], "dirty-d1": [], object: [] };
+    const sites = await seedArms(bench, nodes, o.bodyBytes, o.arms);
+    const none = () => ({ before: [], today: [], patched: [], "dirty-d1": [], object: [] });
+    const got: Record<Arm, Measured[]> = none();
+    const far: Record<Arm, number[]> = none();
     const warm = 8;
     const slow = 6;
     for (let i = 0; i < warm + o.rounds + slow; i++)
-      for (const arm of rotated(i)) {
+      for (const arm of rotated(i, o.arms)) {
         const { siteId } = sites[arm];
         const rttMs = i < warm + o.rounds ? 0 : FAR_MS;
         const m = await saveInTwo(bench, { arm, siteId, entryId: pick(sites[arm], i), rttMs });
         if (rttMs > 0) far[arm].push(m.snapshotMs);
         else if (i >= warm) got[arm].push(m);
       }
-    for (const arm of ARMS) {
+    for (const arm of o.arms ?? ARMS) {
       const state = await bench.call<Check>("/check", { arm, siteId: sites[arm].siteId });
       rows.push([sites[arm].nodes, arm, ...saveCells(got[arm], far[arm], state)]);
     }
@@ -127,6 +129,7 @@ function saveCells(list: readonly Measured[], far: readonly number[], state: Che
     p50p95(snapshot),
     [0, 1, 2].map((i) => median(snapshot.slice(i * third, (i + 1) * third)).toFixed(1)).join(", "),
     `${mid((m) => m.write.d1Calls)} + ${mid((m) => m.history.d1Calls)} D1, ${mid((m) => m.history.objectCalls)} object, ${mid((m) => m.history.blobCalls)} blob`,
+    `${mid((m) => m.write.d1Statements)} + ${mid((m) => m.history.d1Statements)}`,
     Math.floor((median(far) - median(snapshot)) / FAR_MS),
     `${mid((m) => m.write.d1Read)} + ${mid((m) => m.history.d1Read)} + ${mid((m) => m.history.objectRead)}`,
     `${mid((m) => m.write.d1Written)} + ${mid((m) => m.history.d1Written)} + ${mid((m) => m.history.objectWritten)}`,

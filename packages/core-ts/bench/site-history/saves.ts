@@ -4,6 +4,7 @@
  *
  * - `before`: the snapshot as the product took it until #942 (`before.ts`).
  * - `today`: the product's, `SiteGraphStore.recordSave` over D1.
+ * - `patched`: the same with `CLOUDHAL_DIRTY_SET` on (#944).
  * - `object`: RFC-0059 §7. The caller sends the marked refs to `SiteHistory.record`, then deletes
  *   the rows it sent where their hash is still the one it sent.
  * - `dirty-d1`: the same marked refs, patched into the newest tree in D1. One batch writes the
@@ -23,7 +24,7 @@ import { type Counts, meteredBlobs, meteredD1, pause, zeroCounts } from "./meter
 import type { BenchEnv } from "./object.ts";
 import { type Dirty, patchHead, type RecordInput, readHead, recordStatements } from "./patch.ts";
 
-export const ARMS = ["before", "today", "dirty-d1", "object"] as const;
+export const ARMS = ["before", "today", "patched", "dirty-d1", "object"] as const;
 export type Arm = (typeof ARMS)[number];
 
 export const ACTOR: Actor = { kind: "agent", id: "agt_benchagent01", name: "bench" };
@@ -68,10 +69,10 @@ interface Side {
   readonly counts: Counts;
 }
 
-export function side(env: BenchEnv, rttMs = 0, actor: Actor = ACTOR): Side {
+export function side(env: BenchEnv, rttMs = 0, actor: Actor = ACTOR, dirtySet = false): Side {
   const counts = zeroCounts();
   const sql = env.SQL ?? new D1Driver(meteredD1(env.DB, counts, rttMs));
-  const store = new SiteGraphStore({ sql, blobs: meteredBlobs(counts, rttMs), actor });
+  const store = new SiteGraphStore({ sql, blobs: meteredBlobs(counts, rttMs), actor, dirtySet });
   return { sql, counts, store };
 }
 
@@ -206,7 +207,7 @@ async function takeSnapshot(env: BenchEnv, s: Side, o: SaveInput): Promise<void>
 export async function save(env: BenchEnv, o: SaveInput): Promise<SaveResult> {
   const write = side(env, o.rttMs, agentOf(o));
   const conflicts = o.phase === "snapshot" ? 0 : await writeEntry(write.store, o.entryId);
-  const history = side(env, o.rttMs, agentOf(o));
+  const history = side(env, o.rttMs, agentOf(o), o.arm === "patched");
   if (o.phase !== "write") await takeSnapshot(env, history, o);
   return { conflicts, write: write.counts, history: history.counts };
 }

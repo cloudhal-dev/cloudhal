@@ -24,6 +24,7 @@ import {
   type BuiltTree,
   byId,
   type LoadedTree,
+  PartialBucketError,
   patchTree,
   type TreeRecord,
   type TreeRef,
@@ -213,7 +214,11 @@ export async function patchNewest(
     if (row) rows.push(row);
   }
   rows.sort(byId);
-  const tree = await patchTree(base, changes);
+  const tree = await patchTree(base, changes).catch((e: unknown) => {
+    if (e instanceof PartialBucketError) return undefined;
+    throw e;
+  });
+  if (!tree) return "records";
   // Files that stayed as they were keep the media rows of their bucket (§4.2): no node is read.
   const media = await carriedBucketBlobs({
     sql,
