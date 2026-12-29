@@ -323,6 +323,7 @@ describe(`a release bundle built with adapter ${ADAPTER} (RFC-0062 phase 3)`, ()
       const name = (text: string) => text.slice(0, text.indexOf("\n"));
       expect(b.map(name)).toEqual(a.map(name));
       // a diff of the texts would be megabytes: each name, with the first place they part
+      // (an Astro package with two versions in the lockfile parts them too: 14 bundles both copies)
       const apart = b.flatMap((text, i) =>
         text === a[i] ? [] : [`${name(text)}: ${firstDifference(a[i] as string, text)}`],
       );
