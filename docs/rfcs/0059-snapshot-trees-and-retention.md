@@ -744,4 +744,50 @@ All three were answered on 2026-12-28 as recommended.
 
 **Authors.** `node_history` names the mark's actor; without a mark, whoever last wrote that version; else `sys_unknownwriter`. An accepted proposal keeps naming the person who accepted it. A room's checkpoint with several writers is one version of one node, so it has one author, the last writer; who wrote each op is in the audit rows of the same batch.
 
-**Left open:** a self-host image upgrade writes `'*'` only through migration 0054, not on later upgrades. During one, an older instance that deletes a node and takes no snapshot is A7's exception until phase C.
+**Left open:** a self-host image upgrade writes `'*'` only through migration 0054, not on later upgrades. During one, an older instance that deletes a node and takes no snapshot is A7's exception. Phase C's check finds it (below).
+
+#### Implementation notes (phase C, #943)
+
+`packages/core-ts/src/drift/`: `compare.ts` compares, `run.ts` repairs within a budget, `job.ts` is the system job `snapshots.check`. It runs in the admin Worker, which is also self-host's, and in `localSystemJobs` (`cloudhal studio`, `dev`, `mcp`, `schedules run-due`).
+
+**One statement, where A6 has several reads and a second look at the head.** The newest snapshot, its refs, the nodes and the marks are read in one SQL statement, so at one instant. A save puts its node and its mark in one batch, so the statement sees both or neither. Nothing has to be read again, and a drift that another snapshot overtakes is still reported. The database compares; the Worker gets counts per kind and one example of each.
+
+**Not judged:** a newest snapshot that is not a copy of the working copy (`working` NULL), or a site with `'*'`. The next snapshot reads those in full anyway. If records of the tree are missing, the job fails with the snapshot's id: that is a lost record and not drift, and it is not repaired.
+
+**The repair, in this order:**
+
+1. One batch writes `'*'` and `tree_checked`. From then on the next snapshot repairs the tree, whoever takes it, also when this run dies here.
+2. A snapshot by "Daily check" (`sys_driftcheck`), labelled `Daily check: 3 nodes put right`, only while the drifted snapshot is still the newest (`SnapshotInput.onto`). If another one landed first, that one or the next is the repair.
+
+A site with `'*'` is not judged, so one drift is reported once. Changes nobody marked get the author of that version, else `sys_unknownwriter`.
+
+**When:** the job runs every hour at :53, and checks a site at most once a day, only when it has a new snapshot since. Hourly, because one run a day would not get through a deployment with many sites on Free. The site that waited longest is first, and one that failed is asked again the next hour. A snapshot dated up to 15 minutes before the last check counts as new, for a machine whose clock is behind.
+
+**What it costs.** Rows are D1's own `rows_read` in Miniflare, which counts about three per node and not A6's two, because SQLite counts each ref it takes out of a record as well:
+
+| Nodes | Check: rows read | With a drift and its repair | Share of Free's 5 million a day, one check |
+|---|---|---|---|
+| 100 | 1,145 | 1,751 | 0.02% |
+| 1,000 | 5,303 | 9,097 | 0.11% |
+| 5,000 | 17,357 | 33,169 | 0.35% |
+| 20,000 | 62,357 | 123,169 | 1.25% |
+
+A check writes 3 rows, a repair 11 to 13. A run with no site due reads 4 rows.
+
+| | Free | Paid, and Node |
+|---|---|---|
+| Statements a run may take (the tick has 40 and 900) | 32 | 150 |
+| Time | 4 s | 20 s |
+| Sites compared in a run, without drift | 4 | about 33 |
+| Largest site it repairs itself | 500 nodes, 20 unrecorded edits | 20,000 nodes, 500 unrecorded edits |
+
+- A check takes 4 statements at any size, a repair 10 or 11 more (16 are set aside).
+- **Comparing is never too large for a run.** 50,000 nodes take about 0.14 s in SQLite on a Mac, of the 30 s D1 gives a query, and no CPU of the Worker.
+- **The repair can be,** because a snapshot reads every ref in the Worker: about 5 ms of CPU for 500 nodes, of the 10 ms a cron invocation has on Free. A larger site gets `'*'` and a log line, and its next snapshot is the repair.
+- When a run ends with sites still waiting, it logs `(more next run)`.
+
+**Self-host upgrades: the check covers them, and a start sets no `'*'`** (the question phase B left open). A start cannot tell an upgrade from any other restart, so each restart would cost every site an hour of full reads. The hour is also a guess: in a rolling upgrade the older instance can outlive it. The check needs no guess. It finds a node an older instance deleted, at the latest a day after the first snapshot that missed it, which is the bound A11.3 accepts for a rolled-back build. Until phase D every snapshot reads in full, so none misses it.
+
+**What it shows:** one log line per finding, and `cloudhal_snapshot_checks_total` on `/api/metrics` by outcome (`same`, `drift`, `skipped`, `unreadable`, `failed`). Point 5 of "Before F" is that `drift` stays 0 for a release.
+
+**Tests.** `drift-check.test.ts` puts five kinds of writers before every storage call of the check, with and without a real drift, on SQLite and D1, and takes each condition away in turn. #787's model asks the check after its operations too.

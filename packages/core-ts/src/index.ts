@@ -66,6 +66,8 @@ export * from "./corrections.ts";
 export * from "./cross-site.ts";
 export * from "./design.ts";
 export * from "./domains.ts";
+// RFC-0059, amendment A6: the daily check of the newest snapshot.
+export * from "./drift/index.ts";
 export * from "./editions.ts";
 export {
   applyFieldQuery,

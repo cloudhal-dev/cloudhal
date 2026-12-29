@@ -200,6 +200,8 @@ export interface ModelStats {
   done: Record<string, number>;
   /** Release states seen by the oracle. */
   states: Record<string, number>;
+  /** What the daily check said about a site, by state. */
+  drift: Record<string, number>;
 }
 
 export class World {
@@ -236,6 +238,7 @@ export class World {
     refused: {},
     done: {},
     states: {},
+    drift: {},
   };
   #word = 0;
 

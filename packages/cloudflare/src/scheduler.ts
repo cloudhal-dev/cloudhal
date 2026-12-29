@@ -30,6 +30,7 @@ import { SqlCommentStore } from "@cloudhal/comments/sql";
 import {
   type AiSearchEnv,
   type CachePurgePlan,
+  driftJob,
   releaseBlobAllowance,
   SiteGraphStore,
   searchProviderFromEnv,
@@ -292,6 +293,13 @@ export function adminSystemJobs(
     adminGcJob(env, sql, { blobs: () => new R2BlobStore(env.BLOBS), log }),
     // RFC-0059 §4.4: the opt-in squash; one read while no site has it on.
     squashJob({ sql, paid: env.CLOUDHAL_TICK_BUDGET === "paid", log }),
+    // RFC-0059, amendment A6: once a day, each site's newest snapshot against its nodes.
+    driftJob({
+      sql,
+      blobs: () => new R2BlobStore(env.BLOBS),
+      paid: env.CLOUDHAL_TICK_BUDGET === "paid",
+      log,
+    }),
     oauthClientsPruneJob(sql, log),
     // RFC-0060 §5: expired passkey challenges and other spent `verification` rows.
     verificationPruneJob(sql, log),
