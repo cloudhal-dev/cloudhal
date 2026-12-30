@@ -1,5 +1,37 @@
 # @cloudhal/cli
 
+## 0.20.0
+
+### Minor Changes
+
+- 5acf666: `cloudhal pull` reads a deployment in pages, so a large site can be copied (RFC-0063 phase 2, #979). Until now the admin Worker built the whole site as one answer, which ran out of memory or calls at a few hundred nodes with some history. The copy is the site at one moment even while people and agents edit it, and a pull that breaks off changes nothing locally: run it again and it goes on. This needs both the CLI and the deployment at this version; every older pair still uses the one answer. On Cloudflare, a site that cannot fit one answer now gets `413 site_too_large` with the CLI version to install, instead of a Worker that dies. An import that only changes nodes now also waits for a running retention sweep (`gc_in_progress`), and keeps the next one off for an hour, as an import with new snapshots already did.
+- 7914191: `cloudhal push` writes a large site to a deployment in pages (RFC-0063 phase 4, #986). Until now the whole site went in one request, which failed for a large one. The deployed site changes in the last step or not at all. A push that breaks off is run again and sends only what has not arrived yet. An edit made on the deployment meanwhile is never overwritten, with `--replace` too: the push stops and names the pages or entries. One push may change at most 10,000 of them. `--cancel-schedules` now cancels open releases just before the new content lands, so a push that breaks off earlier cancels nothing. This needs both the CLI and the deployment at this version: deploy first, then push. To an older deployment the CLI still sends one bundle, and an older CLI can still push to a newer deployment. The database gets three new tables, which are empty except while a push runs.
+  
+  `cloudhal push` also says more clearly why a deployment refused it. It no longer calls every refusal a diverged copy, and it stops when the deployment does not answer how it takes a site.
+
+### Patch Changes
+
+- 68dae03: `cloudhal pull`, `push` and `import` check a site's history one tree record at a time (RFC-0063 phase 3, #980). They used to write every snapshot out as its full list of nodes, so memory grew with snapshots times nodes; now it grows with what really changed between them. The rows written are the same. An import is stricter in three places: it refuses a snapshot whose counts do not match its tree records, a tree that is not the one its nodes build, and a snapshot that names a body the target already holds as another node, or one of another site.
+- Updated dependencies [b8a2a91]
+- Updated dependencies [68dae03]
+- Updated dependencies [5acf666]
+- Updated dependencies [7914191]
+- Updated dependencies [2bda914]
+- Updated dependencies [06da2bc]
+  - @cloudhal/storage@0.20.0
+  - @cloudhal/core-ts@0.20.0
+  - @cloudhal/mcp-server@0.20.0
+  - @cloudhal/api@0.20.0
+  - @cloudhal/cloudflare@0.20.0
+  - @cloudhal/astro-renderer@0.20.0
+  - @cloudhal/agent-runtime@0.20.0
+  - @cloudhal/analytics@0.20.0
+  - @cloudhal/comments@0.20.0
+  - @cloudhal/forms@0.20.0
+  - @cloudhal/schedules@0.20.0
+  - @cloudhal/core-contracts@0.20.0
+  - @cloudhal/release-verify@0.20.0
+
 ## 0.19.0
 
 ### Minor Changes
