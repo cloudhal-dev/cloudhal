@@ -81,6 +81,8 @@ export const ROUTE_TEMPLATES: Record<string, Template> = {
   "routes/LoginPage.tsx": "auth",
   // RFC-0044 §4: an MCP client's authorization request, approved or denied by the member.
   "routes/OAuthConsentPage.tsx": "consent",
+  // RFC-0064: a copy of the site for `cloudhal pull`, approved by the Owner.
+  "routes/ExportApprovalPage.tsx": "approval",
   "routes/MembersPage.tsx": "list",
   "routes/InvitePage.tsx": "token",
   "routes/ResetPasswordPage.tsx": "token",
@@ -107,6 +109,7 @@ export type Template =
   | "token"
   | "recover"
   | "consent"
+  | "approval"
   | "shell";
 
 /** What each template must be composed from (names must appear in the file). DESIGN.md §2a–2f. */
@@ -155,6 +158,8 @@ export const TEMPLATE_REQUIRES: Record<Template, string[]> = {
   // OAuth consent (RFC-0044 §4, DESIGN.md §2): a narrow `PageLayout` of `SectionCard`s (who
   // asks, the scopes as checkboxes, the mode picker) with Approve and Deny in the last footer.
   consent: ["PageLayout", "title=", "SectionCard", "Checkbox.Group", "ModePicker", "Button"],
+  // One question from a command on this computer (DESIGN.md §2at): what it gets, then yes or no.
+  approval: ["PageLayout", "title=", "SectionCard", "Banner", "Button"],
   shell: ["AppFrame", "Sidebar.Group", "Sidebar.MenuButton", "SidebarSwitcher"],
 };
 

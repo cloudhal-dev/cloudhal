@@ -53,6 +53,11 @@ import { HistorySettingsSection } from "../components/HistorySettings.tsx";
 import { LanguageSettingsSection } from "../components/LanguageSettings.tsx";
 import { LiveSettingsSection } from "../components/LiveSettings.tsx";
 import { PreviewResult, PreviewSnapshotSelect } from "../components/PreviewLinkParts.tsx";
+import {
+  RUNNING_EXPORTS_SECTION,
+  RunningExportsSection,
+  useRunningExports,
+} from "../components/RunningExports.tsx";
 import { ScheduleSettingsSection, TimeZoneField } from "../components/ScheduleSettings.tsx";
 import { SettingRow, SettingsLayout, SettingsSection } from "../components/Settings.tsx";
 import {
@@ -729,6 +734,7 @@ export function SiteSettingsPage() {
   const reload = () => void site.refetch();
   // Administrators change the Site node and its domains (RFC-0005 §1); anyone may share previews.
   const settings = useGate("settings.write");
+  const copying = useRunningExports(siteId).length > 0;
   return (
     <PageLayout
       crumbs={<SiteCrumbs siteId={siteId} trail={[{ label: t("pageHeaders.settings.title") }]} />}
@@ -739,10 +745,12 @@ export function SiteSettingsPage() {
       <ViewOnlyBanner reason={settings.reason} />
       <SettingsLayout
         title={t("common.onThisPage")}
-        sections={SETTINGS_SECTIONS.map((id) => ({
-          id,
-          label: t(sectionTitleKey(id)),
-        }))}
+        sections={SETTINGS_SECTIONS.filter((id) => id !== RUNNING_EXPORTS_SECTION || copying).map(
+          (id) => ({
+            id,
+            label: t(sectionTitleKey(id)),
+          }),
+        )}
       >
         <ReadOnly reason={settings.reason} className="grid min-w-0 content-start gap-6">
           <GeneralSection site={site.data} onReload={reload} reloading={site.isFetching} />
@@ -772,6 +780,8 @@ export function SiteSettingsPage() {
         {/* RFC-0059 §4.4: folding old snapshots of agents' edits; settings.write changes it. */}
         <HistorySettingsSection siteId={siteId} />
         <PreviewLinksSection site={site.data} enabled={instance.data?.features.previewLinks} />
+        {/* RFC-0064 §5: a copy the Owner approved, while it runs, with Stop. */}
+        <RunningExportsSection siteId={siteId} />
       </SettingsLayout>
     </PageLayout>
   );

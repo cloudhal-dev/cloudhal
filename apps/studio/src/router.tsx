@@ -105,6 +105,10 @@ const OAuthConsentPage = lazyRouteComponent(
   () => withMessages(import("./routes/OAuthConsentPage.tsx"), ["oauthConsent"]),
   "OAuthConsentPage",
 );
+const ExportApprovalPage = lazyRouteComponent(
+  () => withMessages(import("./routes/ExportApprovalPage.tsx"), ["exportApproval"]),
+  "ExportApprovalPage",
+);
 const InvitePage = lazyRouteComponent(() => import("./routes/InvitePage.tsx"), "InvitePage");
 const ResetPasswordPage = lazyRouteComponent(
   () => import("./routes/ResetPasswordPage.tsx"),
@@ -164,6 +168,7 @@ const SiteSettingsPage = lazyRouteComponent(
         "media",
         "presence",
         "history",
+        "exportApproval",
       ],
       LOCALE_LIST,
     ),
@@ -279,6 +284,12 @@ const oauthConsentRoute = createRoute({
   getParentRoute: () => accountRoute,
   path: "/oauth/consent",
   component: OAuthConsentPage,
+});
+/** RFC-0064: `cloudhal pull` asks the Owner for a copy of a site. */
+const exportApprovalRoute = createRoute({
+  getParentRoute: () => accountRoute,
+  path: "/pull/approve",
+  component: ExportApprovalPage,
 });
 const sitesRoute = createRoute({
   getParentRoute: () => accountRoute,
@@ -585,6 +596,7 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   accountRoute.addChildren([
     oauthConsentRoute,
+    exportApprovalRoute,
     sitesRoute,
     projectRoute,
     agentsRoute,

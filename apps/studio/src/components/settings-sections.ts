@@ -13,6 +13,7 @@ import { GLOSSARY_SETTINGS_SECTION } from "./GlossarySettings.tsx";
 import { HISTORY_SETTINGS_SECTION } from "./HistorySettings.tsx";
 import { LANGUAGE_SETTINGS_SECTION } from "./LanguageSettings.tsx";
 import { LIVE_SETTINGS_SECTION } from "./LiveSettings.tsx";
+import { RUNNING_EXPORTS_SECTION } from "./RunningExports.tsx";
 import { SCHEDULE_SETTINGS_SECTION } from "./ScheduleSettings.tsx";
 
 export const SETTINGS_SECTIONS = [
@@ -34,6 +35,7 @@ export const SETTINGS_SECTIONS = [
   GLOSSARY_SETTINGS_SECTION,
   HISTORY_SETTINGS_SECTION,
   "previews",
+  RUNNING_EXPORTS_SECTION,
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 
@@ -47,6 +49,7 @@ export const SETTINGS_NAMESPACES = [
   "appearance",
   "presence",
   "history",
+  "exportApproval",
 ] as const;
 
 /** Sections whose title comes from their own namespace; the rest are `siteSettings.sections.*`. */
@@ -63,6 +66,7 @@ const TITLES = {
   [GLOSSARY_SETTINGS_SECTION]: "glossary.title",
   [LIVE_SETTINGS_SECTION]: "presence.settings.title",
   [HISTORY_SETTINGS_SECTION]: "history.settings.title",
+  [RUNNING_EXPORTS_SECTION]: "exportApproval.running.title",
 } as const;
 type Titled = keyof typeof TITLES;
 

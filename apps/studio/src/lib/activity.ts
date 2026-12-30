@@ -181,8 +181,21 @@ export const SYSTEM_EVENTS = {
 } as const;
 export type SystemEvent = keyof typeof SYSTEM_EVENTS;
 
+/** RFC-0064: a copy of the site for `cloudhal pull`: the Owner's approval, its start and its end. */
+export const EXPORT_EVENTS = {
+  "export.approve": "exportApprove",
+  "export.start": "exportStart",
+  "export.end": "exportEnd",
+} as const;
+
 /** Every REST and system event with a label, by audit `tool`, and its key under `tools`. */
-const EVENT_LABELS = { ...KEY_EVENTS, ...MEMBER_EVENTS, ...ASSET_EVENTS, ...SYSTEM_EVENTS };
+const EVENT_LABELS = {
+  ...KEY_EVENTS,
+  ...MEMBER_EVENTS,
+  ...ASSET_EVENTS,
+  ...SYSTEM_EVENTS,
+  ...EXPORT_EVENTS,
+};
 
 /** The label key under `tools` of a REST or system event, or undefined for an MCP tool. */
 export function eventLabelKey(
