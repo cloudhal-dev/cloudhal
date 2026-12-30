@@ -58,6 +58,8 @@ export interface MediaContext {
   readonly budget?: PlaceholderBudget | undefined;
   /** RFC-0038: the site's collection permalinks, for links to entries (`entryPath`). */
   readonly permalinks?: PermalinkSite | undefined;
+  /** The site's time zone (`Site.timeZone`), for the day an article shows (`formatEntryDate`). */
+  readonly timeZone?: string | undefined;
   /** #383: in previews, the URL a blob asset is shown from (see `shownAssetUrl`). */
   readonly previewAssetUrl?: PreviewAssetUrl | undefined;
   /**

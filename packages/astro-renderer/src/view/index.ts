@@ -88,6 +88,7 @@ export async function loadView<S extends ViewThemeStrings>(
     budget: placeholderBudget(),
     // RFC-0038: entry links follow the site's collection permalinks.
     permalinks: site,
+    timeZone: site.timeZone,
     // RFC-0051 §4: the live site's drop log names the page.
     drop: { path },
     // RFC-0052 §6: the theme's markup version (feeds and `llms.txt` never come here: they stay on 1).

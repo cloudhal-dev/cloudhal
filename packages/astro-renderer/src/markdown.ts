@@ -12,6 +12,7 @@ import {
 } from "@cloudhal/core-ts/surfaces";
 import { Marked } from "marked";
 import { builtInBlockHtml, isBuiltInBlock, missingBlockHtml } from "./block-html.ts";
+import { formatEntryDate } from "./dates.ts";
 import { dropHtml, dropWhere } from "./drops.ts";
 import { kitWord } from "./kit-words.ts";
 import {
@@ -499,7 +500,7 @@ export function entryArticleParts(
   }
   const when = entry.publishedAt ?? undefined;
   const date = when
-    ? `<time datetime="${escapeHtml(when)}">${escapeHtml(new Date(when).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" }))}</time>`
+    ? `<time datetime="${escapeHtml(when)}">${escapeHtml(formatEntryDate(when, locale, ctx?.timeZone))}</time>`
     : "";
   const summary = entry.summary ? `<p class="ch-summary">${escapeHtml(entry.summary)}</p>` : "";
   const media: MediaContext = { locale, ...ctx };

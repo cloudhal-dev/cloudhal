@@ -8,6 +8,8 @@ import { recordOf } from "./lazy-entries.ts";
 import { htmlText, renderBody, renderInlineMarkdown } from "./markdown.ts";
 import { renderedHeadings } from "./text-scan.ts";
 
+export { formatEntryDate } from "./dates.ts";
+
 /** One heading of an article's table of contents; `id` is the anchor the rendered body carries. */
 export interface TocItem {
   id: string;

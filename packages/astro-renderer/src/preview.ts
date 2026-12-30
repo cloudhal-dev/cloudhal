@@ -19,6 +19,7 @@ import {
   viewPagePath,
 } from "./archive.ts";
 import { renderComponentSection } from "./blocks.ts";
+import { formatEntryDate } from "./dates.ts";
 import { evaluateEntryQuery, listsByField, sectionQuery } from "./entry-query.ts";
 import { formatGateTime, gateNotice } from "./gates.ts";
 import { kitWord } from "./kit-words.ts";
@@ -329,6 +330,7 @@ function previewMedia(site: Site, media: MediaContext | undefined): MediaContext
     locale: site.defaultLocale,
     defaultLocale: site.defaultLocale,
     permalinks: site,
+    timeZone: site.timeZone,
     ...media,
     preview: true,
   };
@@ -528,8 +530,7 @@ export function renderArchivePreview(
           : `<li><span>${esc(c.name)}</span></li>`,
     )
     .join("")}</ol></nav>`;
-  const date = (iso: string) =>
-    new Date(iso).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" });
+  const date = (iso: string) => formatEntryDate(iso, locale, site.timeZone);
   const list =
     view.entries.length === 0
       ? `<p class="ch-contentlist__empty muted">${esc(words.empty)}</p>`
