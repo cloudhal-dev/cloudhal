@@ -237,12 +237,16 @@ export async function putSnapshots(
   for (const r of rows) {
     const { row, header, tree } = r;
     const folded = stored.get(row.id);
+    // A row that is not written says nothing: a later one's parent is then the site's own.
     if (folded === undefined) {
       statements.push(insertRow(row, header, tree));
       const parent = await parentOf(ctx, r, before);
       if (parent) statements.push(...historyRows(siteId, r, parent));
-    } else if (folded && row.id === live) statements.push(restoreRow(row, header, tree));
-    before.set(row.id, r);
+      before.set(row.id, r);
+    } else if (folded && row.id === live) {
+      statements.push(restoreRow(row, header, tree));
+      before.set(row.id, r);
+    }
   }
   const now = ctx.now();
   await runImportBatch(to.sql, { open, now, history: statements.length > 0 }, statements);

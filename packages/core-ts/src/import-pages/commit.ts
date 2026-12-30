@@ -228,7 +228,9 @@ ORDER BY id`,
         ctx.siteId,
         rows.map((r) => r.id),
       )
-    : new Error("two of the import's nodes have the same path, or the same translation");
+    : new Error(
+        "two of the import's nodes have the same path or translation, or another site has the id of one",
+      );
 }
 
 /** What a failed batch is thrown as; undefined to look at the site again. */
