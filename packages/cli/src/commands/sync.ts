@@ -1,6 +1,7 @@
 /**
- * `cloudhal push` / `cloudhal pull`: move the site between the local project and its Cloudflare
- * deployment through the admin Worker (`/api/admin/sites/:id/bundle`, deployment token).
+ * `cloudhal push`: moves the site from the local project to its Cloudflare deployment through the
+ * admin Worker (`/api/admin/sites/:id/bundle`, deployment token), and what it shares with
+ * `cloudhal pull` (`pull.ts`).
  *
  * The bundle format is negotiated (RFC-0059 §5.3, #690): `cloudhal.site-bundle@2` is sent and
  * asked for only when the deployment's `GET /api/admin/features` lists it; a deployment from
@@ -10,12 +11,12 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   exportSite,
-  importSite,
   mediaBlobKey,
   SITE_BUNDLE_FORMAT,
   SITE_BUNDLE_FORMAT_V2,
   type SiteBundle,
   type SiteBundleFormat,
+  SYNC_PAGES_VERSION,
   withPrimaryDomain,
 } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
@@ -122,25 +123,39 @@ async function deploymentHasSite(
   throw probeFailed(`(${probe.status}): ${brief(await probe.text())}`);
 }
 
+/** What the deployment's `GET /api/admin/features` says about moving a site (RFC-0059, RFC-0063). */
+export interface SyncFeatures {
+  readonly format: SiteBundleFormat;
+  /** It gives a site out in pages: the most objects one request may ask for. */
+  readonly pages?: { readonly objects: number };
+}
+
 /**
  * The bundle format to use with the deployment: `@2` when its features answer lists it, else `@1`
- * (an older admin Worker has no `/api/admin/features`; any failure to read it means `@1`).
+ * (an older admin Worker has no `/api/admin/features`; any failure to read it means `@1`). Pages
+ * only of the version this CLI reads.
  */
-export async function bundleFormat(
+export async function syncFeatures(
   f: typeof fetch,
   url: URL,
   auth: Record<string, string>,
-): Promise<SiteBundleFormat> {
+): Promise<SyncFeatures> {
   try {
     const res = await f(new URL("/api/admin/features", url), { headers: auth });
-    if (!res.ok) return SITE_BUNDLE_FORMAT;
-    const body = (await res.json()) as { features?: { bundles?: unknown } } | null;
-    const bundles = body?.features?.bundles;
-    return Array.isArray(bundles) && bundles.includes(SITE_BUNDLE_FORMAT_V2)
-      ? SITE_BUNDLE_FORMAT_V2
-      : SITE_BUNDLE_FORMAT;
+    if (!res.ok) return { format: SITE_BUNDLE_FORMAT };
+    const { bundles, sync } = ((await res.json()) as { features: Record<string, unknown> })
+      .features;
+    const format =
+      Array.isArray(bundles) && bundles.includes(SITE_BUNDLE_FORMAT_V2)
+        ? SITE_BUNDLE_FORMAT_V2
+        : SITE_BUNDLE_FORMAT;
+    const { version, pageRows } = (sync ?? {}) as { version?: unknown; pageRows?: unknown };
+    const paged = version === SYNC_PAGES_VERSION && Number.isSafeInteger(pageRows);
+    return paged && (pageRows as number) > 0
+      ? { format, pages: { objects: pageRows as number } }
+      : { format };
   } catch {
-    return SITE_BUNDLE_FORMAT;
+    return { format: SITE_BUNDLE_FORMAT };
   }
 }
 
@@ -177,7 +192,7 @@ export async function pushSite(
   };
   if (options.ifAbsent && (await deploymentHasSite(f, url, { auth, siteId: cfg.siteId })))
     return keepDeployed();
-  const format = await bundleFormat(f, url, auth);
+  const { format } = await syncFeatures(f, url, auth);
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
   let bundle: SiteBundle;
   try {
@@ -273,52 +288,4 @@ export async function setPrimaryDomain(
     await local.close();
   }
   return { changed: (JSON.parse(body) as { changed?: boolean }).changed === true };
-}
-
-export async function pullSite(options: SyncOptions): Promise<{ message: string }> {
-  const log = options.log ?? (() => {});
-  const { cfg, url, token, fetch: f } = await target(options);
-  const auth = { authorization: `Bearer ${token}` };
-  if ((await bundleFormat(f, url, auth)) === SITE_BUNDLE_FORMAT_V2)
-    url.searchParams.set("format", SITE_BUNDLE_FORMAT_V2);
-  const res = await f(url, { headers: auth });
-  if (!res.ok) throw new Error(`pull failed (${res.status}): ${brief(await res.text())}`);
-  const bundle = (await res.json()) as SiteBundle;
-  const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
-    actor: CLI_ACTOR,
-  });
-  try {
-    // Media bytes first (RFC-0004 §4.7), verified by SHA-256 as they land.
-    let downloaded = 0;
-    for (const m of bundle.media ?? []) {
-      const key = mediaBlobKey(cfg.siteId, m.sha256);
-      if (await local.blobs.head(key)) continue;
-      const got = await f(new URL(`/api/admin/sites/${cfg.siteId}/media/${m.sha256}`, url), {
-        headers: { authorization: `Bearer ${token}` },
-      });
-      if (!got.ok) throw new Error(`downloading media failed (${got.status})`);
-      await local.blobs.put(key, new Uint8Array(await got.arrayBuffer()), {
-        sha256: m.sha256,
-        contentType: m.mediaType,
-      });
-      downloaded++;
-    }
-    if (downloaded) log(`media: ${downloaded} file(s) downloaded`);
-    const result = await importSite(local, bundle, {
-      mode: options.replace ? "replace" : "bootstrap",
-      log,
-      // RFC-0059 §4.4: the local copy mirrors the history setting people chose on the deployment.
-      history: "source",
-      // RFC-0045 §1: the local renderer reads reference and repeater fields (`openLocalStore`).
-      fieldTypes: local.store.fieldTypes,
-      // RFC-0051 §3: refused when the local renderer cannot draw a component the site uses.
-      catalog: local.store,
-      actor: CLI_ACTOR,
-    });
-    const message = JSON.stringify(result);
-    log(`pulled: ${message}`);
-    return { message };
-  } finally {
-    await local.close();
-  }
 }

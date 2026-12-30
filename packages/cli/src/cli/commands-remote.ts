@@ -2,7 +2,8 @@ import { deployPrecheck } from "../commands/deploy/doctor-precheck.ts";
 import { deploy } from "../commands/deploy.ts";
 import { type DomainTarget, domain } from "../commands/domain.ts";
 import { transferOwner } from "../commands/owner.ts";
-import { pullSite, pushSite } from "../commands/sync.ts";
+import { pullSite } from "../commands/pull.ts";
+import { pushSite } from "../commands/sync.ts";
 import { askJurisdiction, askYesNo } from "./prompts.ts";
 import type { CliCommand, CliValues } from "./types.ts";
 

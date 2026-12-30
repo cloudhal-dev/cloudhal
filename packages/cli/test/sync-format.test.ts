@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bundleFormat } from "../src/commands/sync.ts";
+import { syncFeatures } from "../src/commands/sync.ts";
 import { init, pullSite, pushSite, readProjectConfig } from "../src/index.ts";
 
 const ADMIN = "https://format-admin.example.workers.dev";
@@ -48,18 +48,42 @@ const OLDER: { status: number; body: string }[] = [
   { status: 200, body: "null" },
 ];
 
-describe("bundleFormat", () => {
+describe("syncFeatures", () => {
   const auth = { authorization: `Bearer ${TOKEN}` };
   const url = new URL("/api/admin/sites/site_x/bundle", ADMIN);
 
   it("is @2 only when the features answer lists it", async () => {
-    expect(await bundleFormat(deployment(LISTS_V2).f, url, auth)).toBe(V2);
+    expect(await syncFeatures(deployment(LISTS_V2).f, url, auth)).toEqual({ format: V2 });
     for (const answer of OLDER)
-      expect(await bundleFormat(deployment(answer).f, url, auth), answer.body).toBe(V1);
+      expect(await syncFeatures(deployment(answer).f, url, auth), answer.body).toEqual({
+        format: V1,
+      });
     const offline = (async () => {
       throw new TypeError("fetch failed");
     }) as typeof fetch;
-    expect(await bundleFormat(offline, url, auth)).toBe(V1);
+    expect(await syncFeatures(offline, url, auth)).toEqual({ format: V1 });
+  });
+
+  it("has pages only of the version this CLI reads (RFC-0063)", async () => {
+    const listing = (sync: unknown) =>
+      deployment({
+        status: 200,
+        body: JSON.stringify({ features: { bundles: [V1, V2], sync } }),
+      }).f;
+    const sync = { version: 1, pageBytes: 1_000_000, pageRows: 200 };
+    expect(await syncFeatures(listing(sync), url, auth)).toEqual({
+      format: V2,
+      pages: { objects: 200 },
+    });
+    for (const other of [
+      null,
+      true,
+      { ...sync, version: 2 },
+      { ...sync, pageRows: 0 },
+      { ...sync, pageRows: "200" },
+      { version: 1 },
+    ])
+      expect(await syncFeatures(listing(other), url, auth)).toEqual({ format: V2 });
   });
 });
 
