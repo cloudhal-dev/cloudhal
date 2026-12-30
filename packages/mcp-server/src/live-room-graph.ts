@@ -20,7 +20,7 @@ import {
   withoutFormWrites,
 } from "@cloudhal/core-ts";
 import type { RoomWriter } from "@cloudhal/core-ts/live";
-import { type ToolContext, ToolError } from "./common.ts";
+import { mapError, type ToolContext, ToolError } from "./common.ts";
 
 /** The node a room holds: an article or a page, at the `rev` of its last checkpoint. */
 export type HeldNode = { kind: "entry"; node: ContentEntry } | { kind: "page"; node: Page };
@@ -90,12 +90,16 @@ export function roomToolStore(graph: RoomGraph, hooks: RoomOpHooks): SiteGraphSt
     hooks.wrote({ kind: "page", node });
     return structuredClone(node);
   };
+  // Taken before the op is: refused for an overload it refuses the op (a `ToolError` by then, not
+  // the pending snapshot of a stored write, #984).
+  const snapshot: RoomOpHooks["snapshot"] = (siteId, input) =>
+    hooks.snapshot(siteId, input).catch(mapError);
   const view: SiteGraphStore = new Proxy(graph, {
     get(target, key) {
       if (key === "as") return () => view;
       if (key === "updateContentEntry") return updateEntry;
       if (key === "updatePage") return updatePage;
-      if (key === "recordOwn" || key === "recordSave") return hooks.snapshot;
+      if (key === "recordOwn" || key === "recordSave") return snapshot;
       const value: unknown = Reflect.get(target, key, target);
       if (typeof value !== "function") return value;
       if (typeof key === "string" && WRITES.test(key))

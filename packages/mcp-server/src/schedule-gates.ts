@@ -5,7 +5,7 @@
  * ratchet).
  */
 import type { ContentEntry, Page, Site } from "@cloudhal/core-contracts";
-import { canonicalJson } from "@cloudhal/core-ts";
+import { canonicalJson, snapshotOrPending } from "@cloudhal/core-ts";
 import { ACTOR_OWNERSHIP, callerPerson, type ToolContext, ToolError } from "./common.ts";
 import { liveRefs } from "./schedules.ts";
 
@@ -50,11 +50,14 @@ export async function writeGates(
     node.kind === "contentEntry"
       ? await ctx.store.updateContentEntry(next as ContentEntry)
       : await ctx.store.updatePage(next as Page);
-  await ctx.store.recordSave(node.siteId, {
-    actor: ctx.principal.actor,
-    reason: "agentMutation",
-    label: `gates by ${ctx.principal.actor.name ?? ctx.principal.actor.id}`,
-  });
+  // Refused for an overload, it does not undo the gates: the next snapshot has them (#984).
+  await snapshotOrPending(() =>
+    ctx.store.recordSave(node.siteId, {
+      actor: ctx.principal.actor,
+      reason: "agentMutation",
+      label: `gates by ${ctx.principal.actor.name ?? ctx.principal.actor.id}`,
+    }),
+  );
   return saved;
 }
 

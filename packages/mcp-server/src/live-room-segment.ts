@@ -17,7 +17,7 @@ import {
 const ROOM_ACTOR: Actor = { kind: "system", id: "sys_liveroom", name: "Live room" };
 
 /** The opening snapshot of a segment no tool call snapshotted (people's field sets and patches). */
-export const OPENING: SnapshotInput = {
+const OPENING: SnapshotInput = {
   actor: ROOM_ACTOR,
   reason: "manual",
   label: "Live room: session started",
@@ -65,6 +65,20 @@ export class SegmentSnapshots {
     this.#id = made.id;
     this.#saved();
     return made;
+  }
+
+  /**
+   * The opening snapshot of a segment only people wrote in, before its first checkpoint. A refused
+   * one refuses that checkpoint, which waits before the next try (#984: the room used to ask again
+   * at once, without end). It is never a `ConflictError` here: the room's node did not move.
+   */
+  async openPeoples(siteId: string): Promise<void> {
+    try {
+      await this.opening(siteId, OPENING);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      throw new Error(`no opening snapshot: ${why}`, { cause: e });
+    }
   }
 
   /** The segment is over: its closing snapshot when it had an opening one. */

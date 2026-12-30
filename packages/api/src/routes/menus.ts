@@ -11,7 +11,7 @@ import {
   toNavigation,
 } from "@cloudhal/astro-renderer/navigation";
 import { archivePath, taxonomyIndex, termAncestors } from "@cloudhal/astro-renderer/taxonomy";
-import type { Menu, MenuItem, Site, Snapshot } from "@cloudhal/core-contracts";
+import type { Menu, MenuItem, Site } from "@cloudhal/core-contracts";
 import {
   ConflictError,
   entryPath,
@@ -278,7 +278,12 @@ function summary(menu: Menu, data: LookupData): MenuSummary {
 }
 
 /** A menu write's audit row (#579): the menu, its key and revision, and the write's snapshot. */
-const menuSave = (c: Context<Env>, tool: string, menu: Menu, snapshot: Snapshot) =>
+const menuSave = (
+  c: Context<Env>,
+  tool: string,
+  menu: Menu,
+  snapshot: { id?: string | undefined },
+) =>
   auditSave(c, {
     siteId: menu.siteId,
     tool,

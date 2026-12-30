@@ -27,7 +27,7 @@ import type { Context } from "hono";
 import type { AgentKeyService, StaffService } from "./auth.ts";
 import { actorIdForUser, agentKeyStateFromSql } from "./auth.ts";
 import type { Env } from "./context.ts";
-import { apiError, missingScope, notFound } from "./errors.ts";
+import { apiError, missingScope, notFound, overloaded } from "./errors.ts";
 import { StaffStore } from "./staff.ts";
 
 let defs: Map<string, ToolDefinition> | undefined;
@@ -58,6 +58,7 @@ const STATUS: Partial<Record<string, 400 | 403 | 404 | 409 | 422>> = {
 
 /** A tool error as the REST answer (`error` is the code; `state_changed` and the like keep theirs). */
 export function toolErrorResponse(e: ToolError): never {
+  if (e.code === "overloaded") throw overloaded();
   const inner = /^([a-z_]+): /.exec(e.message)?.[1];
   const code =
     inner && ["state_changed", "too_far_for_request", "dependency_missing"].includes(inner)

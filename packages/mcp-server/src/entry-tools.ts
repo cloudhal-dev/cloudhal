@@ -262,7 +262,10 @@ const createEntryTool: ToolDefinition = {
       });
       await reportDeltas(ctx, undefined, entry);
       const snapshot = await autoSnapshot(ctx, site.id, "create_entry");
-      const hint = await menuHint(ctx, site.id, { kind: "contentEntry", id: entry.id });
+      // An overloaded database gets no more questions (#984).
+      const hint = snapshot.id
+        ? await menuHint(ctx, site.id, { kind: "contentEntry", id: entry.id })
+        : undefined;
       return {
         entry,
         snapshot,

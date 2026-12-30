@@ -1,6 +1,6 @@
 import { holds, termCreation } from "@cloudhal/agent-runtime";
 import { type ArchivePreviewReason, renderArchivePreview } from "@cloudhal/astro-renderer/preview";
-import type { ImageRef, Snapshot, Taxonomy, Term } from "@cloudhal/core-contracts";
+import type { ImageRef, Taxonomy, Term } from "@cloudhal/core-contracts";
 import { foldName, type GovernanceResult, type TermUsage } from "@cloudhal/core-ts";
 import { type Context, Hono } from "hono";
 import { auditSave } from "../content-audit.ts";
@@ -86,7 +86,10 @@ const termSave = (c: Context<Env>, tool: string, term: Term, more: TermSaveMore 
     input: { termId: term.id, rev: term.rev, ...(more.opId ? { opId: more.opId } : {}) },
     snapshotId: more.snapshot?.id,
   });
-type TermSaveMore = { opId?: string | undefined; snapshot?: Snapshot | null | undefined };
+type TermSaveMore = {
+  opId?: string | undefined;
+  snapshot?: { id?: string | undefined } | null | undefined;
+};
 
 /**
  * Runs a governance operation (or previews it with `dryRun`), then takes its one snapshot. The
