@@ -57,11 +57,37 @@ describe("syncFeatures", () => {
     for (const answer of OLDER)
       expect(await syncFeatures(deployment(answer).f, url, auth), answer.body).toEqual({
         format: V1,
+        ...(answer.status === 500 ? { failed: "(500)" } : {}),
       });
     const offline = (async () => {
       throw new TypeError("fetch failed");
     }) as typeof fetch;
-    expect(await syncFeatures(offline, url, auth)).toEqual({ format: V1 });
+    expect(await syncFeatures(offline, url, auth)).toEqual({
+      format: V1,
+      failed: "(fetch failed)",
+    });
+  });
+
+  it("takes imports only of the version this CLI writes, with every size (RFC-0063 §3)", async () => {
+    const listing = (imports: unknown) => {
+      const sync = { version: 1, pageBytes: 1_000_000, pageRows: 200, imports };
+      const features = { bundles: [V1, V2], sync };
+      return deployment({ status: 200, body: JSON.stringify({ features }) }).f;
+    };
+    const imports = { version: 1, refs: 2_000, nodes: 10_000 };
+    const pages = { objects: 200 };
+    expect(await syncFeatures(listing(imports), url, auth)).toEqual({
+      ...{ format: V2, pages },
+      imports: { limits: { bytes: 1_000_000, rows: 200, refs: 2_000 }, nodes: 10_000 },
+    });
+    for (const other of [
+      null,
+      1,
+      { ...imports, version: 2 },
+      { ...imports, refs: 0 },
+      { version: 1 },
+    ])
+      expect(await syncFeatures(listing(other), url, auth)).toEqual({ format: V2, pages });
   });
 
   it("has pages only of the version this CLI reads (RFC-0063)", async () => {
@@ -114,6 +140,12 @@ describe("push and pull negotiate the bundle format", () => {
     const older = deployment(OLDER[0] as { status: number; body: string });
     await pushSite({ projectDir, adminUrl: ADMIN, fetch: older.f });
     expect(older.pushed()?.format).toBe(V1);
+    // No answer is not an old deployment: a new one would get the whole site at once.
+    const failing = deployment({ status: 503, body: "oops" });
+    await expect(pushSite({ projectDir, adminUrl: ADMIN, fetch: failing.f })).rejects.toThrow(
+      "asking the deployment how it takes a site failed (503); nothing was pushed",
+    );
+    expect(failing.pushed()).toBeUndefined();
   });
 
   it("asks for ?format=@2 only from a deployment that lists it", async () => {

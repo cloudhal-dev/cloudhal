@@ -50,7 +50,7 @@ function featuresOf({ pageLimits = PAGE_LIMITS }: AdminDeps) {
     pageBytes: pageLimits.bytes,
     pageRows: pageLimits.rows,
     // RFC-0063 §3: it also takes a site in pages, of at most so many changed nodes.
-    imports: { version: IMPORT_PAGES_VERSION, nodes: MAX_STAGED_NODES },
+    imports: { version: IMPORT_PAGES_VERSION, refs: pageLimits.refs, nodes: MAX_STAGED_NODES },
   };
   return { bundles: [...SITE_BUNDLE_FORMATS], sync };
 }

@@ -46,11 +46,15 @@ import {
   type StagedNode,
 } from "./types.ts";
 
-export function tooManyNodes(siteId: string, count: number): InvariantError {
+export function tooManyNodes(
+  siteId: string,
+  count: number,
+  limit = MAX_STAGED_NODES,
+): InvariantError {
   return new InvariantError(
     "too_large",
-    `the import of site ${siteId} changes ${count} nodes, and one import takes at most ${MAX_STAGED_NODES}: they are put in place in one step, which the database has to finish in time`,
-    { siteId, nodes: count, limit: MAX_STAGED_NODES },
+    `the import of site ${siteId} changes ${count} nodes, and one import takes at most ${limit}: they are put in place in one step, which the database has to finish in time`,
+    { siteId, nodes: count, limit },
   );
 }
 

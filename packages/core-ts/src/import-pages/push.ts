@@ -64,6 +64,8 @@ export interface PushPagesOptions {
   readonly log?: ((line: string) => void) | undefined;
   /** What one request may hold (the server's limits). */
   readonly limits?: PageLimits | undefined;
+  /** The most nodes the target takes in one import. */
+  readonly maxNodes?: number | undefined;
 }
 
 export interface PushPagesResult extends ImportResult {
@@ -348,7 +350,8 @@ export async function pushPages(
   if (mode === "bootstrap" && first.refs.size > 0 && nodes.differing.length > 0)
     throw new SyncConflictError(siteId, [...nodes.differing]);
   // As the deployment would at the first of them, but before the history is sent.
-  if (nodes.staged.length > MAX_STAGED_NODES) throw tooManyNodes(siteId, nodes.staged.length);
+  const { maxNodes = MAX_STAGED_NODES } = options;
+  if (nodes.staged.length > maxNodes) throw tooManyNodes(siteId, nodes.staged.length, maxNodes);
   log(`nodes: ${nodes.staged.length} of ${source.bundle.nodes.length} to write`);
   const { snapshots: rows } = await readImportBundle(source.bundle);
   const push: Push = { source, target, rows, first, nodes, mode, limits, log };

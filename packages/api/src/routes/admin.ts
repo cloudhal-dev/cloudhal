@@ -6,7 +6,8 @@
  * - `GET  /api/admin/features[?siteId=]` → `{features: {bundles, sync, snapshots?}}`: the site bundle
  *   formats this server reads and writes (RFC-0059 §5.3); `cloudhal push`/`pull` use `@2` only when
  *   it is listed. `sync: {version, pageBytes, pageRows}`: it answers `…/export` (RFC-0063 §2);
- *   `sync.imports: {version, nodes}`: it takes `…/imports` (§3), of at most `nodes` changed nodes.
+ *   `sync.imports: {version, refs, nodes}`: it takes `…/imports` (§3), of at most `nodes`
+ *   changed nodes, and answers `missing` for `refs` names at a time.
  *   With `siteId`, `snapshots: "tree/1"` once every snapshot row of that site has a tree and keeps
  *   only its header (no row left to convert, none invalid, none with inline `nodes`; RFC-0059 §6.3,
  *   #685); absent otherwise, and for an unknown site
