@@ -372,22 +372,18 @@ export async function runTool(
       (typeof (effect as { releaseId?: unknown } | undefined)?.releaseId === "string"
         ? (effect as { releaseId: string }).releaseId
         : undefined);
-    await recordDone(
-      deps.audit,
-      { def, result },
-      {
-        ...base,
-        ...(base.node ? {} : resultNode(def.name, result)),
-        ...(effect ? { input: { ...audited, effect } } : {}),
-        ...(releaseId ? { releaseId } : {}),
-        decision: "allow",
-        outcome: "ok",
-        snapshotId,
-        durationMs: Date.now() - started,
-        ...(autoNote ? { reason: autoNote } : {}),
-        ...checked,
-      },
-    );
+    await recordDone(deps.audit, def, result, {
+      ...base,
+      ...(base.node ? {} : resultNode(def.name, result)),
+      ...(effect ? { input: { ...audited, effect } } : {}),
+      ...(releaseId ? { releaseId } : {}),
+      decision: "allow",
+      outcome: "ok",
+      snapshotId,
+      durationMs: Date.now() - started,
+      ...(autoNote ? { reason: autoNote } : {}),
+      ...checked,
+    });
     if (run) await noteRunCall(ctx, run, def.name, cls, "allowed");
     return {
       decision: { kind: "allow" },

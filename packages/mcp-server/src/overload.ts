@@ -54,7 +54,8 @@ function savedAt(result: unknown): string {
  */
 export async function recordDone(
   audit: AuditLog | undefined,
-  call: { def: ToolDefinition; result: unknown },
+  def: ToolDefinition,
+  result: unknown,
   entry: AuditEntry,
 ): Promise<void> {
   try {
@@ -62,11 +63,11 @@ export async function recordDone(
   } catch (e) {
     if (!isD1Overloaded(e)) throw e;
     const message =
-      call.def.annotations.readOnlyHint === true
+      def.annotations.readOnlyHint === true
         ? OVERLOAD_MESSAGE
-        : `The change is saved: do not repeat it.${savedAt(call.result)} Only the call's audit record was refused, because the database is overloaded. Wait ${OVERLOAD_WAIT_SECONDS} seconds before the next call.`;
+        : `The change is saved: do not repeat it.${savedAt(result)} Only the call's audit record was refused, because the database is overloaded. Wait ${OVERLOAD_WAIT_SECONDS} seconds before the next call.`;
     throw new UnrecordedError("overloaded", message, {
-      retryable: call.def.annotations.readOnlyHint === true,
+      retryable: def.annotations.readOnlyHint === true,
       retryAfterSeconds: OVERLOAD_WAIT_SECONDS,
     });
   }
