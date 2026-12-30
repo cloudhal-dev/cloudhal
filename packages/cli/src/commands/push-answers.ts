@@ -1,12 +1,49 @@
 /** What `cloudhal push` says when the deployment refuses it, sent as a bundle or in pages. */
 import { InvariantError, SyncConflictError } from "@cloudhal/core-ts";
 
+/** Elements whose text is no message either. */
+const DROPPED = [
+  { open: "<style", close: "</style>" },
+  { open: "<svg", close: "</svg>" },
+] as const;
+
+/**
+ * Every tag as a space, `<style>` and `<svg>` with what is inside. One pass: the text comes from the
+ * network, and a closer that is missing is looked for once (AGENTS.md rule 13).
+ */
+export function withoutTags(html: string): string {
+  const unclosed = new Set<string>();
+  /** Where what starts at `at` ends; undefined when it is no tag. */
+  const endOf = (at: number): number | undefined => {
+    for (const { open, close } of DROPPED) {
+      if (unclosed.has(close) || !html.startsWith(open, at)) continue;
+      const end = html.indexOf(close, at + open.length);
+      if (end >= 0) return end + close.length;
+      unclosed.add(close);
+    }
+    if (html[at + 1] === ">" || unclosed.has(">")) return undefined;
+    const end = html.indexOf(">", at + 1);
+    if (end >= 0) return end + 1;
+    unclosed.add(">");
+    return undefined;
+  };
+  let out = "";
+  let from = 0;
+  let at = html.indexOf("<");
+  while (at >= 0) {
+    const end = endOf(at);
+    if (end !== undefined) {
+      out += `${html.slice(from, at)} `;
+      from = end;
+    }
+    at = html.indexOf("<", end ?? at + 1);
+  }
+  return out + html.slice(from);
+}
+
 /** Error bodies may be HTML pages (e.g. a not-yet-live workers.dev host); keep messages short. */
 export function brief(body: string): string {
-  const text = body
-    .replace(/<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>|<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const text = withoutTags(body).replace(/\s+/g, " ").trim();
   return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }
 

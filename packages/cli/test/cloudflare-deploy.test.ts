@@ -144,6 +144,11 @@ describe("Cloudflare deployment (admin + site Workers)", () => {
     const cfg = await readProjectConfig(projectDir);
     const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
     const newsId = (await local.store.getTermBySlug(siteId, "category", "news"))?.id as string;
+    // A new project has no history yet, and the push shall bring some.
+    await local.store.createSnapshot(siteId, {
+      actor: { kind: "human", id: "user_e2eowner1" },
+      reason: "manual",
+    });
     await local.close();
     // In pages (RFC-0063 §3), on workerd's D1 and R2; `cloudflare-gates.test.ts` sends bundles.
     const deployDir = path.join(projectDir, cfg.dataDir, "deploy");
