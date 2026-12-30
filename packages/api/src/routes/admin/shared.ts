@@ -4,6 +4,7 @@ import type { BundleLimits, PageLimits, StoragePair } from "@cloudhal/core-ts";
 import type { RenderDeps } from "@cloudhal/mcp-server/tools";
 import type { AiTransport } from "../../ai/client.ts";
 import type { PasskeyService } from "../../auth.ts";
+import type { ExportGrants } from "../../export-grants.ts";
 
 /** What the admin sub-apps need beyond the request context. */
 export interface AdminDeps {
@@ -14,6 +15,8 @@ export interface AdminDeps {
   /** RFC-0060 P7: the accounts without a password (`accounts.ts`), and whether mail can be sent. */
   passkeys?: PasskeyService | undefined;
   mail?: boolean;
+  /** RFC-0064: the Owner's approvals, whose tokens open the `export-grant` routes. */
+  exportGrants?: ExportGrants | undefined;
   /** RFC-0059 3a-C: `CLOUDHAL_GC` and the plan, for `/api/admin/gc`. */
   gc?: { readonly gc: string | undefined; readonly paid: boolean } | undefined;
   /** RFC-0063: a Cloudflare Worker's limits on one bundle, and the pages' (`export.ts`). */

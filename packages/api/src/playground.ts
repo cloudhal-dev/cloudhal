@@ -89,6 +89,10 @@ const DENY: readonly (readonly [string, string, PlaygroundBlock])[] = [
   // Bundles, media moves, site create and delete, domains, search reindex: the operator's routes.
   ["PUT", "/api/admin/sites/:siteId/domains", "domains"],
   ["ALL", "/api/admin/*", "transfer"],
+  // RFC-0064: a copy of the whole site needs an Owner to approve it.
+  ["ALL", `${S}/export-grants`, "transfer"],
+  ["ALL", `${S}/export-grants/*`, "transfer"],
+  ["ALL", "/api/export-grants/*", "transfer"],
   ["POST", "/api/sites", "sites"],
   // A signed preview link would show a session's work outside it (share links: RFC-0036 phase 5).
   ["POST", `${S}/preview-links`, "outbound"],

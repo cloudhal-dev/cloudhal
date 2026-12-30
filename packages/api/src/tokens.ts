@@ -12,7 +12,7 @@ import { apiError } from "./errors.ts";
 export const INVITE_TOKEN_PREFIX = "chinv_";
 export const RESET_TOKEN_PREFIX = "chrst_";
 
-function base64url(bytes: Uint8Array): string {
+export function base64url(bytes: Uint8Array): string {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

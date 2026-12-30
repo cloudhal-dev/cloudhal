@@ -6,6 +6,9 @@
  * Requirements:
  * - `public` — anyone (health, Better Auth, invite and reset-link endpoints);
  * - `deploy-token` — the operator's bearer token, checked by the admin router;
+ * - `export-grant` — RFC-0064: the deployment token, or a token the Owner approved for a copy of
+ *   the site in the path; both checked by the admin router. Only reads of `cloudhal pull`, pinned by
+ *   `test/route-scopes.test.ts`;
  * - `signed-in` — any authenticated actor, agents included (`/api/me`, `/mcp`);
  * - `member` — a person with a membership (any role); handlers may check more;
  * - `owner` — the Owner;
@@ -24,7 +27,14 @@ import type { Env } from "./context.ts";
 import { apiError, missingScope, unauthorized } from "./errors.ts";
 
 export type RouteRequirement =
-  "public" | "deploy-token" | "signed-in" | "member" | "owner" | "upload-link" | Scope;
+  | "public"
+  | "deploy-token"
+  | "export-grant"
+  | "signed-in"
+  | "member"
+  | "owner"
+  | "upload-link"
+  | Scope;
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "ALL";
 
@@ -62,15 +72,15 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
 
   // operator (deployment token)
   // RFC-0059 §5.3: the bundle formats push and pull may use
-  ["GET", "/api/admin/features", "deploy-token"],
+  ["GET", "/api/admin/features", "export-grant"],
   ["GET", "/api/admin/sites/:siteId/bundle", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/bundle", "deploy-token"],
-  // RFC-0063 §2: the same site in pages
-  ["GET", "/api/admin/sites/:siteId/export", "deploy-token"],
-  ["GET", "/api/admin/sites/:siteId/export/nodes", "deploy-token"],
-  ["GET", "/api/admin/sites/:siteId/export/snapshots", "deploy-token"],
-  ["POST", "/api/admin/sites/:siteId/export/objects", "deploy-token"],
-  ["GET", "/api/admin/sites/:siteId/export/ledger", "deploy-token"],
+  // RFC-0063 §2: the same site in pages (RFC-0064 §3: also with the Owner's approval)
+  ["GET", "/api/admin/sites/:siteId/export", "export-grant"],
+  ["GET", "/api/admin/sites/:siteId/export/nodes", "export-grant"],
+  ["GET", "/api/admin/sites/:siteId/export/snapshots", "export-grant"],
+  ["POST", "/api/admin/sites/:siteId/export/objects", "export-grant"],
+  ["GET", "/api/admin/sites/:siteId/export/ledger", "export-grant"],
   // RFC-0063 §3 (#986): the site written in pages.
   ["POST", "/api/admin/sites/:siteId/imports", "deploy-token"],
   ["POST", "/api/admin/sites/:siteId/imports/:importId/missing", "deploy-token"],
@@ -80,7 +90,7 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["POST", "/api/admin/sites/:siteId/imports/:importId/commit", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/domains", "deploy-token"],
   // RFC-0004 §4.7: media bytes move before a bundle (GET also answers HEAD)
-  ["GET", "/api/admin/sites/:siteId/media/:sha256", "deploy-token"],
+  ["GET", "/api/admin/sites/:siteId/media/:sha256", "export-grant"],
   ["PUT", "/api/admin/sites/:siteId/media/:sha256", "deploy-token"],
   ["POST", "/api/admin/owner", "deploy-token"],
   // RFC-0060 P7: what `cloudhal deploy`, `doctor --remote` and the self-host start warn about
@@ -134,6 +144,11 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", "/api/admin/sites/:siteId/comments/status", "deploy-token"],
   ["GET", "/api/admin/sites/:siteId/comments/export", "deploy-token"],
   ["POST", "/api/admin/sites/:siteId/comments/import", "deploy-token"],
+
+  // RFC-0064 §2: `cloudhal pull` exchanges the Owner's approval, and ends it. The code with its
+  // verifier, and the token, are the credential; the handlers check them.
+  ["POST", "/api/export-grants/redeem", "public"],
+  ["DELETE", "/api/export-grants/current", "public"],
 
   // deployment
   ["GET", "/api/instance", "member"],
@@ -192,6 +207,10 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   // RFC-0053 §6 (P7f-3): what the Forms a publish adds or changes collect (the publish dialog)
   ["GET", `${S}/pending/forms`, "site:read"],
   ["PUT", S, "site:settings"],
+  // RFC-0064: copies of the whole site for `cloudhal pull`: approve, see, stop
+  ["POST", `${S}/export-grants`, "owner"],
+  ["GET", `${S}/export-grants`, "owner"],
+  ["DELETE", `${S}/export-grants/:grantId`, "owner"],
   // RFC-0040: the collection registry; declaring or changing one is a site setting
   ["GET", `${S}/collections`, "content:read"],
   ["PUT", `${S}/collections/:key`, "site:settings"],
@@ -507,7 +526,8 @@ export function routeGuard(options: { requireAuth: boolean; membership: boolean 
         });
       return c.json({ error: "not_found", message: `no route for ${c.req.method} ${path}` }, 404);
     }
-    if (req === "public" || req === "deploy-token" || req === "upload-link") return next();
+    if (req === "public" || req === "deploy-token" || req === "export-grant") return next();
+    if (req === "upload-link") return next();
     const principal = c.get("principal");
     const actor = principal?.actor;
     if (!actor) {

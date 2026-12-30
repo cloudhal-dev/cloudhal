@@ -20,6 +20,7 @@ import { nodeBodyPrefix } from "./node-bodies.ts";
 export const SITE_TABLES = [
   "site_hosts",
   "site_members",
+  "export_grants",
   "search_links",
   "search_index",
   "search_index_cjk",

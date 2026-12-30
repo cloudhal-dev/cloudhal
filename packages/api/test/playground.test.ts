@@ -48,6 +48,7 @@ describe("the playground route table", () => {
         req === "member" ||
         (req !== "owner" &&
           req !== "deploy-token" &&
+          req !== "export-grant" &&
           req !== "upload-link" &&
           holds(PLAYGROUND_SCOPES, req));
       expect(ok, `${key(method, pattern)} requires ${req}`).toBe(true);
