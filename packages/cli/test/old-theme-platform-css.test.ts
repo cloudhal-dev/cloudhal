@@ -887,6 +887,23 @@ const COMMENTS_FUNCTIONAL = {
   ".cloudhal-comments-live": HIDDEN,
 };
 
+/**
+ * #990: error text is mixed towards the text colour, so it reads in the dark scheme too. Every copy
+ * gains the mix; `.ch-field__help` keeps the colour of a copy's own rule, which is unlayered.
+ */
+const ERROR_MIX = Object.fromEntries(
+  [
+    '[aria-invalid="true"] ~ .ch-field__help',
+    '.ch-input-wrap:has([aria-invalid="true"]) ~ .ch-field__help',
+    V2("text-field-error"),
+    V2("number-field-error"),
+    V2("text-area-error"),
+    V2("date-field-error"),
+    V2("checkbox-group-error"),
+    V2("form-field-error"),
+  ].map((s) => [`@supports (color: color-mix(in lab, red, red)) › ${s}`, ["color"]]),
+);
+
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "v0.3.10": {
     ...KIT_LAYOUT,
@@ -908,6 +925,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
     ...COMMENTS_FUNCTIONAL,
+    ...ERROR_MIX,
   },
   "v0.4.0": {
     ...KIT_LAYOUT,
@@ -929,6 +947,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
     ...COMMENTS_FUNCTIONAL,
+    ...ERROR_MIX,
   },
   "v0.5.0": {
     ...KIT_LAYOUT,
@@ -950,6 +969,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
     ...COMMENTS_FUNCTIONAL,
+    ...ERROR_MIX,
   },
   "v0.8.0": {
     ...KIT_LAYOUT,
@@ -971,6 +991,7 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ...CATALOG_1_2_TABLE,
     ...KIT_TOASTS,
     ...COMMENTS_FUNCTIONAL,
+    ...ERROR_MIX,
   },
 };
 

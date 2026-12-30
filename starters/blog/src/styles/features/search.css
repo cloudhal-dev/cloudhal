@@ -33,7 +33,7 @@
   @apply mt-1 text-zinc-700;
 }
 .ch-search-snippet mark {
-  @apply rounded-sm bg-amber-100 px-0.5 text-zinc-900;
+  @apply rounded-sm bg-amber-500/25 px-0.5 text-zinc-900;
 }
 .ch-search-results time {
   @apply mt-1 block text-sm text-zinc-500;
