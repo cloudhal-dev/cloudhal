@@ -1,6 +1,6 @@
 # RFC-0064: `cloudhal pull` with the Owner's approval
 
-- Status: Accepted (2026-12-30, by Halil, with the recommended answer to each of the five questions). See ADR-0063. Built so far: #1000, the server (#1007, rollout step 2) and Studio's page (#1011, step 3).
+- Status: Accepted (2026-12-30, by Halil, with the recommended answer to each of the five questions). See ADR-0063. Built so far: #1000, the server (#1007, rollout step 2), Studio's page (#1011, step 3) and the command (#1016, step 4).
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-30
 - Issue: #998
 - Related: RFC-0005 (roles, I1, I7, I15), RFC-0044 (OAuth for agents), RFC-0048 (upload links), RFC-0060 (fresh sign-in, passkeys), RFC-0061 / ADR-0062 (audit channel), RFC-0063 (paged pull and push), [deploy-button.md](../guides/deploy-button.md)
