@@ -96,14 +96,19 @@ function costSuite(label: string, factory: StoreFactory): void {
       expect(2 * PAGE_LIMITS.rows + 3).toBeLessThan(1_000);
       for (const call of ["head", "nodes", "refs", "ledger"] as const)
         expect(large.max[call], call).toEqual(small.max[call]);
-      for (const call of ["snapshots", "objects"] as const)
-        for (const bytes of ["largest", "held"] as const) {
-          // Counts in the trees have a digit more at most: some 2%, for a site twice as large.
-          expect(large.max[call][bytes], call).toBeLessThan(small.max[call][bytes] * 1.05);
-          expect(large.max[call][bytes], call).toBeGreaterThan(small.max[call][bytes] * 0.95);
-        }
+      for (const bytes of ["largest", "held"] as const) {
+        // Counts in the trees have a digit more at most: some 2%, for a site twice as large.
+        expect(large.max.snapshots[bytes]).toBeLessThan(small.max.snapshots[bytes] * 1.05);
+        expect(large.max.snapshots[bytes]).toBeGreaterThan(small.max.snapshots[bytes] * 0.95);
+      }
       expect(large.max.nodes.held).toBeLessThan(LIMITS.bytes * 1.2);
-      expect(large.max.objects.held).toBeLessThan(LIMITS.bytes * 1.2);
+      // Which bodies share a request is chance (they come by hash), so the two sites are held to the
+      // limit and not to each other: the answer fills it, and the body that did not fit is held too.
+      for (const { max } of [small, large]) {
+        expect(max.objects.largest).toBeGreaterThan(LIMITS.bytes * 0.9);
+        expect(max.objects.largest).toBeLessThanOrEqual(LIMITS.bytes);
+        expect(max.objects.held).toBeLessThan(LIMITS.bytes * 1.2);
+      }
       // One row, larger than the page: a header with a full tree.
       expect(large.max.snapshots.held).toBeLessThan(25_000);
     });
