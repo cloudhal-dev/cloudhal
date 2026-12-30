@@ -396,8 +396,8 @@ catalogs:
       specifier: 4.177.0
       version: 4.177.0
     ws:
-      specifier: 8.23.1
-      version: 8.23.1
+      specifier: 8.23.2
+      version: 8.23.2
 
 overrides:
   css-select@<7.0.0: 7.0.0
@@ -694,7 +694,7 @@ importers:
         version: 0.29.9
       ws:
         specifier: 'catalog:'
-        version: 8.23.1
+        version: 8.23.2
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
@@ -5307,6 +5307,18 @@ packages:
       utf-8-validate:
         optional: true
 
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xxhash-wasm@1.1.0:
     resolution: {integrity: sha512-147y/6YNh+tlp6nd/2pWq38i9h6mz/EuQ6njIrmW8D1BS5nCqs0P6DG+m6zTGnNz5I+uhZ0SHxBs9BsPrwcKDA==}
 
@@ -9263,6 +9275,8 @@ snapshots:
       - vitest
 
   ws@8.23.1: {}
+
+  ws@8.23.2: {}
 
   xxhash-wasm@1.1.0: {}
 

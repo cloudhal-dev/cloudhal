@@ -54,7 +54,7 @@ catalog:
   hono: ^4.13.26
   "@hono/node-server": ^2.2.0
   # RFC-0058 A5: WebSockets on Node (`@cloudhal/api/node`'s live rooms); exact, the override's floor
-  ws: 8.23.1
+  ws: 8.23.2
   "@types/ws": 8.18.2
   better-auth: 1.7.32
   # Better Auth's own query builder; @cloudhal/api wraps its SQLite transactions (#342)
