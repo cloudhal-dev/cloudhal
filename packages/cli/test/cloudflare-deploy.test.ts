@@ -8,7 +8,6 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { exportSite } from "@cloudhal/core-ts";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
@@ -22,7 +21,7 @@ import {
   workerNames,
   writeWranglerConfig,
 } from "../src/cloudflare/config.ts";
-import { init, readProjectConfig } from "../src/index.ts";
+import { init, pushSite, readProjectConfig } from "../src/index.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const STARTER_NODE_MODULES = path.resolve(here, "../../../starters/blog/node_modules");
@@ -144,18 +143,34 @@ describe("Cloudflare deployment (admin + site Workers)", () => {
     // cloudhal push
     const cfg = await readProjectConfig(projectDir);
     const local = await openLocalStore(path.join(projectDir, cfg.dataDir));
-    const bundle = await exportSite(local, siteId);
     const newsId = (await local.store.getTermBySlug(siteId, "category", "news"))?.id as string;
     await local.close();
-    const pushed = await adminFetch(`/api/admin/sites/${siteId}/bundle`, {
-      method: "PUT",
-      headers: {
-        authorization: `Bearer ${secrets.CLOUDHAL_DEPLOY_TOKEN}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(bundle),
-    });
-    expect(pushed.status, await pushed.clone().text()).toBe(200);
+    // In pages (RFC-0063 §3), on workerd's D1 and R2; `cloudflare-gates.test.ts` sends bundles.
+    const deployDir = path.join(projectDir, cfg.dataDir, "deploy");
+    await mkdir(deployDir, { recursive: true });
+    await writeFile(
+      path.join(deployDir, "secrets.json"),
+      JSON.stringify({ CLOUDHAL_DEPLOY_TOKEN: secrets.CLOUDHAL_DEPLOY_TOKEN }),
+    );
+    const asked: string[] = [];
+    const push = () =>
+      pushSite({
+        projectDir,
+        adminUrl: "https://admin.example",
+        fetch: ((url: URL, init?: RequestInit) => {
+          asked.push(`${init?.method ?? "GET"} ${url.pathname.replace(/imp_[0-9a-f]+/, ":id")}`);
+          return adminFetch(`${url.pathname}${url.search}`, init);
+        }) as typeof fetch,
+      });
+    expect((await push()).pushed).toBe(true);
+    const imports = `/api/admin/sites/${siteId}/imports`;
+    expect(asked).toContain(`PUT ${imports}/:id/objects`);
+    expect(asked).toContain(`PUT ${imports}/:id/snapshots`);
+    expect(asked.at(-1)).toBe(`POST ${imports}/:id/commit`);
+    expect(asked.some((a) => a.endsWith("/bundle"))).toBe(false);
+    // Again: everything is there, so nothing is written.
+    const again = JSON.parse((await push()).message) as Record<string, unknown>;
+    expect(again).toMatchObject({ nodes: { unchanged: true }, snapshots: 0, blobs: 0 });
     // pushed, never published: the not-published page (RFC-0043 §1.2)
     const unpublished = await siteFetch("/");
     expect(unpublished.status).toBe(503);

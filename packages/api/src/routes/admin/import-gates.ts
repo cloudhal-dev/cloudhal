@@ -6,7 +6,7 @@ import {
   type SiteGraphStore,
   SyncConflictError,
 } from "@cloudhal/core-ts";
-import { isTransientD1Error } from "@cloudhal/storage";
+import { isD1Overloaded, isTransientD1Error } from "@cloudhal/storage";
 import type { Context } from "hono";
 import type { Env } from "../../context.ts";
 import { badRequest } from "../../errors.ts";
@@ -50,6 +50,6 @@ export function importRefusal(c: Context<Env>, e: unknown): Response {
   // RFC-0059 3a-C: the sweep's guard refused the import; the error handler answers 409 gc_in_progress.
   if (e instanceof GcInProgressError || isGcGuardError(e)) throw e;
   // The database, not the push: the same request may pass a moment later.
-  if (isTransientD1Error(e) || !(e instanceof Error) || e.message.includes("overloaded")) throw e;
+  if (isTransientD1Error(e) || isD1Overloaded(e) || !(e instanceof Error)) throw e;
   throw badRequest(e.message);
 }
