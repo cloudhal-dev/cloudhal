@@ -7,6 +7,9 @@
  */
 import { type BlobStore, MemoryBlobStore } from "@cloudhal/storage";
 
+/** On every answer of the bench Worker: the D1 rows its request wrote. */
+export const WRITTEN_HEADER = "x-bench-rows-written";
+
 export interface Counts {
   d1Calls: number;
   d1Statements: number;
