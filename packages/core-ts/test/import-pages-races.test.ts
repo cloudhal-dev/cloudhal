@@ -269,21 +269,23 @@ function racesSuite(label: string, factory: StoreFactory): void {
     });
 
     it("fields that change there while entries here were read with the old ones: refused", async () => {
-      const { siteId } = await world();
-      const run = replace(
-        siteId,
-        during(async () => {
-          const site = await siteOf(to, siteId);
-          const { events, ...others } = site.collections as NonNullable<Site["collections"]>;
-          const extra = { key: "room", type: "boolean", labels: { en: { label: "Room" } } };
-          const fields = [...(events?.fields ?? []), { ...extra, localized: false }];
-          await to.store.updateSite({
-            ...site,
-            collections: { ...others, events: { ...events, fields } },
-          } as unknown as Site);
-        }, "commit"),
-      );
-      await expect(run).rejects.toMatchObject({ code: "site_changed" });
+      for (const when of ["commit", "batch"] as const) {
+        const { siteId } = await fresh();
+        const run = replace(
+          siteId,
+          during(async () => {
+            const site = await siteOf(to, siteId);
+            const { events, ...others } = site.collections as NonNullable<Site["collections"]>;
+            const extra = { key: "room", type: "boolean", labels: { en: { label: "Room" } } };
+            const fields = [...(events?.fields ?? []), { ...extra, localized: false }];
+            await to.store.updateSite({
+              ...site,
+              collections: { ...others, events: { ...events, fields } },
+            } as unknown as Site);
+          }, when),
+        );
+        await expect(run, when).rejects.toMatchObject({ code: "site_changed" });
+      }
     });
 
     it("a new entry of a collection whose fields the push changes: refused, with its id", async () => {
@@ -460,6 +462,39 @@ VALUES ('rel_races0000001', ?, 'scheduled', 'x', '{}', 1, 'x', 'x')`,
             expect(await readNodeBody(to.blobs, siteId, n.hash)).not.toBeNull();
           expect((await pageAt(to, siteId, "/about")).title).toBe("From here");
         }
+    });
+
+    it("the hold lost between the commit's look and its batch: nothing is written", async () => {
+      const holders = [
+        ["sweep:other", "gc_in_progress"],
+        ["import:imp_other:1", "import_replaced"],
+      ] as const;
+      for (const [token, code] of holders) {
+        const { siteId } = await fresh();
+        const was = await nodesOf(siteId);
+        const taken = during(async () => {
+          later(61 * MINUTE);
+          await to.sql.run(
+            "UPDATE gc_state SET lease_token = ?, lease_until = ? WHERE site_id = ?",
+            [token, new Date(Date.now() + 60 * MINUTE).toISOString(), siteId],
+          );
+        }, "batch");
+        const error = await replace(siteId, taken).catch((e: unknown) => e);
+        const { code: own, details } = error as { code?: string; details?: { code?: string } };
+        expect(details?.code ?? own, token).toBe(code);
+        expect(await nodesOf(siteId), token).toEqual(was);
+        await to.sql.run("UPDATE gc_state SET lease_until = NULL WHERE site_id = ?", [siteId]);
+      }
+    });
+
+    it("nodes that did not all arrive: the commit counts them", async () => {
+      const { siteId } = await fresh();
+      const was = await nodesOf(siteId);
+      const { imports } = await pushTarget(to, siteId);
+      const short = { ...imports };
+      short.commit = (id, { nodes }) => imports.commit(id, { nodes: nodes + 1 });
+      await expect(replace(siteId, { imports: short })).rejects.toThrow(/staged \d+ nodes, not/);
+      expect(await nodesOf(siteId)).toEqual(was);
     });
 
     it("an edit made before an import that is started again is not overwritten by it", async () => {
