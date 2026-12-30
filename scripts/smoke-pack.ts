@@ -116,7 +116,9 @@ try {
   const sheets = [...html.matchAll(/href="(\/_astro\/[^"]+\.css)"/g)].map((m) => m[1] as string);
   const css = await Promise.all(sheets.map((s) => readFile(path.join(site, "dist", s), "utf8")));
   if (!css.some((c) => c.includes(PLATFORM_RULE)))
-    throw new Error(`the built home page has no platform styles (${sheets.join(", ") || "no CSS"})`);
+    throw new Error(
+      `the built home page has no platform styles (${sheets.join(", ") || "no CSS"})`,
+    );
   console.log("✓ the built page has the platform's styles");
 
   // cloudhal dev serves live pages
