@@ -1,5 +1,22 @@
 # @cloudhal/astro-renderer
 
+## 0.20.0
+
+### Patch Changes
+
+- 2bda914: Callouts and field errors are readable in the dark scheme. A callout had a fixed light background under light text (1.1:1); its tone is now a tint over the page's own colour, and error text follows the scheme. New projects also get readable corrections and search highlights. A project with its own copy of `blocks.css`, `article.css` or `search.css` keeps its copy: change `bg-sky-50` to `bg-sky-500/10` there, and the other tones the same way.
+- 06da2bc: Updating Cloudhal no longer installs a second Vite beside Astro's. The package now accepts every Vite that Astro 7.4 and later accept, instead of only the version Cloudhal itself is tested with (#977). A project that already has two keeps them until its lockfile is updated, for example with `pnpm update vite --depth 99`.
+- Updated dependencies [b8a2a91]
+- Updated dependencies [68dae03]
+- Updated dependencies [5acf666]
+- Updated dependencies [7914191]
+  - @cloudhal/storage@0.20.0
+  - @cloudhal/core-ts@0.20.0
+  - @cloudhal/analytics@0.20.0
+  - @cloudhal/comments@0.20.0
+  - @cloudhal/forms@0.20.0
+  - @cloudhal/core-contracts@0.20.0
+
 ## 0.19.0
 
 ### Minor Changes
