@@ -170,6 +170,9 @@ const devMain = (res: string) => {
       html = html.slice(0, at) + html.slice(html.indexOf('"', at + attr.length) + 1);
   return html;
 };
+/** The bundled stylesheets a built page links. */
+const stylesheets = (html: string) =>
+  [...html.matchAll(/href="(\/_astro\/[^"]+\.css)"/g)].map((m) => m[1] as string);
 const headerTag = (html: string) => {
   const start = html.indexOf("<header");
   return html.slice(start, html.indexOf(">", start) + 1);
@@ -293,6 +296,31 @@ describe("kit mode: the thin starter (RFC-0050 phase D)", () => {
     )?.[1];
     expect(href).toBeDefined();
     expect(await read(starterDist, (href as string).slice(1))).toMatch(/^:root\{--ch-/);
+  });
+
+  it("gives every page platform.css, once and before the theme's CSS (#1009)", async () => {
+    const RULE = ".ch-header__inner";
+    // the static build
+    for (const [file] of PAGES) {
+      const links = stylesheets(await read(starterDist, file));
+      const css = await Promise.all(links.map((href) => read(starterDist, href.slice(1))));
+      expect(css.filter((c) => c.includes(RULE)).length, file).toBe(1);
+    }
+    // cloudhal dev inlines each stylesheet under its file's name
+    for (const [, route] of PAGES) {
+      const names = (dev.get(route) ?? "")
+        .split('<style data-vite-dev-id="')
+        .slice(1)
+        .map((s) => s.slice(0, s.indexOf('"')));
+      const at = names.findIndex((n) => n.endsWith("/styles/platform.css"));
+      expect(at, `${route}: ${names.join(", ")}`).toBeGreaterThanOrEqual(0);
+      expect(names.filter((n) => n.endsWith("/styles/platform.css")).length, route).toBe(1);
+      expect(at, route).toBeLessThan(names.findIndex((n) => n.endsWith("/styles/global.css")));
+    }
+    // the Site Worker
+    const links = stylesheets(await (await get("/")).text());
+    const css = await Promise.all(links.map(async (href) => (await get(href)).text()));
+    expect(css.filter((c) => c.includes(RULE)).length).toBe(1);
   });
 
   it("builds the same static site as the thin fixture", async () => {

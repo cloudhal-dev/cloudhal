@@ -30,6 +30,11 @@ declare module "virtual:cloudhal/theme-hooks" {
   export const loadTheme: () => Promise<Record<string, unknown>>;
 }
 
+declare module "virtual:cloudhal/platform-styles" {
+  /** #1009: `platform.css` for the kit's page route (empty with `platformCss: false`). */
+  export {};
+}
+
 declare module "virtual:cloudhal/theme-styles" {
   /**
    * RFC-0050 §3: the project's `src/styles/global.css`, imported by `KitLayout` (an empty module,

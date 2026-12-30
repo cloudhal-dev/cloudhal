@@ -20,7 +20,12 @@ import {
   themeStylesModule,
 } from "./integration/kit.ts";
 import { workerSourceMaps } from "./integration/source-maps.ts";
-import { injectPlatformCss } from "./platform-css.ts";
+import {
+  injectPlatformCss,
+  PLATFORM_STYLES_ID,
+  platformStylesModule,
+  RESOLVED_PLATFORM_STYLES_ID,
+} from "./platform-css.ts";
 
 /** Options for the `cloudhal()` integration; made available to pages via `virtual:cloudhal/config`. */
 export interface CloudhalRendererConfig {
@@ -129,13 +134,19 @@ export function virtualConfig(
  * The virtual modules: the project config, in dev the built analytics and comments clients, the
  * theme hooks and the kit's theme modules (`integration/kit.ts`).
  */
-function configPlugin(modules: { config: unknown; client: unknown; comments: unknown }) {
+function configPlugin(modules: {
+  config: unknown;
+  client: unknown;
+  comments: unknown;
+  platformStyles: string;
+}) {
   const ids: Record<string, string> = {
     [VIRTUAL_ID]: RESOLVED_ID,
     [CLIENT_ID]: RESOLVED_CLIENT_ID,
     [COMMENTS_CLIENT_ID]: RESOLVED_COMMENTS_CLIENT_ID,
     [THEME_HOOKS_ID]: RESOLVED_THEME_HOOKS_ID,
     [THEME_STYLES_ID]: RESOLVED_THEME_STYLES_ID,
+    [PLATFORM_STYLES_ID]: RESOLVED_PLATFORM_STYLES_ID,
     [THEME_DATA_ID]: RESOLVED_THEME_DATA_ID,
     [THEME_ID]: RESOLVED_THEME_ID,
   };
@@ -157,6 +168,7 @@ function configPlugin(modules: { config: unknown; client: unknown; comments: unk
         if (styles.warning) this.warn(styles.warning);
         return styles.code;
       }
+      if (id === RESOLVED_PLATFORM_STYLES_ID) return modules.platformStyles;
       if (id === RESOLVED_THEME_DATA_ID) return themeDataModule(root);
       if (id === RESOLVED_THEME_ID) return themeModule(root);
       if (id === RESOLVED_THEME_HOOKS_ID)
@@ -259,6 +271,7 @@ export function cloudhal(config: CloudhalRendererConfig): AstroIntegration {
                 config: virtualConfig(resolved, cloudflare),
                 client: cloudflare ? null : (client ?? null),
                 comments: cloudflare ? null : (comments ?? null),
+                platformStyles: platformStylesModule(config),
               }),
               ...(cloudflare ? [workerSourceMaps(astroConfig.vite?.build?.sourcemap)] : []),
             ],

@@ -10,7 +10,9 @@
  * page is the kit's own. Breadcrumbs (RFC-0055 §3) come first, on an entry and on an opted-in
  * page, drawn by the theme's template or else `KitBreadcrumb`. The theme's `head` and `bodyEnd`
  * go to the layout's `head` and `body-end` slots (bundled scripts only, `KitHook`).
+ * `platform.css` is the first import, so the theme's CSS comes after it (#1009).
  */
+import "virtual:cloudhal/platform-styles";
 import config from "virtual:cloudhal/config";
 import themeModule from "virtual:cloudhal/theme";
 import data from "virtual:cloudhal/theme-data";

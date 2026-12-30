@@ -19,8 +19,12 @@ type Plugin = {
 };
 
 /** The config plugin after `astro:config:setup` (no build, no dev server). */
-async function configPlugin(target: "node" | "cloudflare", dataDir: string): Promise<Plugin> {
-  const integration = cloudhal({ siteId: "site_abc123", dataDir, target });
+async function configPlugin(
+  target: "node" | "cloudflare",
+  dataDir: string,
+  options: { platformCss?: boolean } = {},
+): Promise<Plugin> {
+  const integration = cloudhal({ siteId: "site_abc123", dataDir, target, ...options });
   const plugins: Plugin[] = [];
   const setup = integration.hooks["astro:config:setup"] as unknown as (o: object) => Promise<void>;
   await setup({
@@ -88,5 +92,16 @@ describe("virtual:cloudhal/theme-styles (RFC-0050 §3)", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("virtual:cloudhal/platform-styles (#1009)", () => {
+  it("imports platform.css for the kit's page route, unless the project opted out", async () => {
+    const body = async (options: { platformCss?: boolean }) => {
+      const plugin = await configPlugin("node", ".cloudhal", options);
+      return plugin.load(plugin.resolveId("virtual:cloudhal/platform-styles") as string);
+    };
+    expect(await body({})).toBe('import "@cloudhal/astro-renderer/styles/platform.css";\n');
+    expect(await body({ platformCss: false })).toBe("export {};\n");
   });
 });
