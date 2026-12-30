@@ -462,22 +462,22 @@
       padding-inline: calc(var(--ch-space-unit, .25rem) * 4);
       padding-block: calc(var(--ch-space-unit, .25rem) * 3);
       border-inline-start-width: 4px;
-      background-color: oklch(97.7% .013 236.62);
+      background-color: oklab(68.5% -.0912435 -.142252 / .1);
       border-color: oklch(68.5% .169 237.323);
     }
 
     .ch-callout--success {
-      background-color: oklch(97.9% .021 166.113);
+      background-color: oklab(69.6% -.162114 .0511766 / .1);
       border-color: oklch(69.6% .17 162.48);
     }
 
     .ch-callout--warning {
-      background-color: oklch(98.7% .022 95.277);
+      background-color: oklab(76.9% .0640531 .176752 / .1);
       border-color: oklch(76.9% .188 70.08);
     }
 
     .ch-callout--danger {
-      background-color: oklch(97.1% .013 17.38);
+      background-color: oklab(63.7% .214213 .1014 / .1);
       border-color: oklch(63.7% .237 25.331);
     }
 
@@ -2183,15 +2183,27 @@
     }
 
     [aria-invalid="true"] ~ .ch-field__help, .ch-input-wrap:has([aria-invalid="true"]) ~ .ch-field__help {
-      color: oklch(50.5% .213 27.518);
+      color: oklch(57.7% .245 27.325);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      [aria-invalid="true"] ~ .ch-field__help, .ch-input-wrap:has([aria-invalid="true"]) ~ .ch-field__help {
+        color: color-mix(in oklab, oklch(57.7% .245 27.325) 65%, var(--ch-color-text));
+      }
     }
 
     :where(.ch-surface, .ch-kit) [data-slot="text-field-error"], :where(.ch-surface, .ch-kit) [data-slot="number-field-error"] {
       font-size: .875rem;
       line-height: var(--tw-leading, calc(1.25 / .875));
       --tw-font-weight: 500;
-      color: oklch(50.5% .213 27.518);
+      color: oklch(57.7% .245 27.325);
       font-weight: 500;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      :where(.ch-surface, .ch-kit) [data-slot="text-field-error"], :where(.ch-surface, .ch-kit) [data-slot="number-field-error"] {
+        color: color-mix(in oklab, oklch(57.7% .245 27.325) 65%, var(--ch-color-text));
+      }
     }
 
     :where(.ch-surface, .ch-kit) [data-slot="text-field-error"]:empty, :where(.ch-surface, .ch-kit) [data-slot="number-field-error"]:empty {
@@ -2340,8 +2352,14 @@
       font-size: .875rem;
       line-height: var(--tw-leading, calc(1.25 / .875));
       --tw-font-weight: 500;
-      color: oklch(50.5% .213 27.518);
+      color: oklch(57.7% .245 27.325);
       font-weight: 500;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      :where(.ch-surface, .ch-kit) [data-slot="text-area-error"], :where(.ch-surface, .ch-kit) [data-slot="date-field-error"] {
+        color: color-mix(in oklab, oklch(57.7% .245 27.325) 65%, var(--ch-color-text));
+      }
     }
 
     :where(.ch-surface, .ch-kit) [data-slot="text-area-error"]:empty, :where(.ch-surface, .ch-kit) [data-slot="date-field-error"]:empty {
@@ -2423,8 +2441,14 @@
       font-size: .875rem;
       line-height: var(--tw-leading, calc(1.25 / .875));
       --tw-font-weight: 500;
-      color: oklch(50.5% .213 27.518);
+      color: oklch(57.7% .245 27.325);
       font-weight: 500;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"] {
+        color: color-mix(in oklab, oklch(57.7% .245 27.325) 65%, var(--ch-color-text));
+      }
     }
 
     :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"]:empty {
@@ -2544,9 +2568,15 @@
       font-size: .875rem;
       line-height: var(--tw-leading, calc(1.25 / .875));
       --tw-font-weight: 500;
-      color: oklch(50.5% .213 27.518);
+      color: oklch(57.7% .245 27.325);
       font-weight: 500;
       display: block;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      :where(.ch-surface, .ch-kit) [data-slot="form-field-error"] {
+        color: color-mix(in oklab, oklch(57.7% .245 27.325) 65%, var(--ch-color-text));
+      }
     }
 
     :where(.ch-surface, .ch-kit) [data-slot="form-submit"][data-pending] {

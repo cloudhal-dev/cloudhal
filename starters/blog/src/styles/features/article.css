@@ -48,11 +48,12 @@ a.ch-kicker:hover {
   @apply underline-offset-4 hover:underline;
 }
 .ch-byline a[href="#ch-corrections"] {
-  @apply font-medium text-amber-800 underline underline-offset-4;
+  @apply font-medium underline underline-offset-4;
+  color: color-mix(in oklab, var(--color-amber-600) 50%, var(--ch-color-text));
 }
-/* Corrections (RFC-0019 §2): newest first, the kind as a label. */
+/* Corrections (RFC-0019 §2): newest first, the kind as a label. Tints, so dark mode stays readable. */
 .ch-corrections {
-  @apply mt-10 rounded-lg border border-amber-200 bg-amber-50 px-5 py-4;
+  @apply mt-10 rounded-lg border border-amber-500/40 bg-amber-500/10 px-5 py-4;
   scroll-margin-top: 1.5rem;
 }
 .ch-corrections h2 {
@@ -65,7 +66,8 @@ a.ch-kicker:hover {
   @apply flex flex-wrap gap-x-2 text-sm text-zinc-600;
 }
 .ch-correction__meta strong {
-  @apply font-semibold text-amber-900;
+  @apply font-semibold;
+  color: color-mix(in oklab, var(--color-amber-600) 50%, var(--ch-color-text));
 }
 .ch-correction__note {
   @apply mt-1 text-zinc-800;

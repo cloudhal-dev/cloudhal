@@ -39,17 +39,18 @@
 .ch-block {
   @apply py-4;
 }
+/* The tone is a tint over the page's own surface, so the text on it stays readable in dark (#990). */
 .ch-callout {
-  @apply space-y-2 rounded border-s-4 border-sky-500 bg-sky-50 px-4 py-3;
+  @apply space-y-2 rounded border-s-4 border-sky-500 bg-sky-500/10 px-4 py-3;
 }
 .ch-callout--success {
-  @apply border-emerald-500 bg-emerald-50;
+  @apply border-emerald-500 bg-emerald-500/10;
 }
 .ch-callout--warning {
-  @apply border-amber-500 bg-amber-50;
+  @apply border-amber-500 bg-amber-500/10;
 }
 .ch-callout--danger {
-  @apply border-red-500 bg-red-50;
+  @apply border-red-500 bg-red-500/10;
 }
 .ch-button {
   /* w-fit: a button in a Stack (a flex column) keeps its own width (RFC-0022 22e). */

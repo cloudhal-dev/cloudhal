@@ -75,15 +75,17 @@ button.ch-button--secondary {
 .ch-field__help {
   @apply text-sm text-zinc-600;
 }
+/* Errors: red pulled towards the text colour, readable in the light and the dark scheme (#990). */
 [aria-invalid="true"] ~ .ch-field__help,
 .ch-input-wrap:has([aria-invalid="true"]) ~ .ch-field__help {
-  @apply text-red-700;
+  color: color-mix(in oklab, var(--color-red-600) 65%, var(--ch-color-text));
 }
 /* RFC-0052 §6's field helper (catalog 1.1): the error under a field while it is invalid. Kept
    empty by the runtime while a bound check passes, it then takes no room. */
 :where(.ch-surface, .ch-kit) [data-slot="text-field-error"],
 :where(.ch-surface, .ch-kit) [data-slot="number-field-error"] {
-  @apply text-sm font-medium text-red-700;
+  @apply text-sm font-medium;
+  color: color-mix(in oklab, var(--color-red-600) 65%, var(--ch-color-text));
 }
 :where(.ch-surface, .ch-kit) [data-slot="text-field-error"]:empty,
 :where(.ch-surface, .ch-kit) [data-slot="number-field-error"]:empty {
@@ -181,7 +183,8 @@ button.ch-button--secondary {
 }
 :where(.ch-surface, .ch-kit) [data-slot="text-area-error"],
 :where(.ch-surface, .ch-kit) [data-slot="date-field-error"] {
-  @apply text-sm font-medium text-red-700;
+  @apply text-sm font-medium;
+  color: color-mix(in oklab, var(--color-red-600) 65%, var(--ch-color-text));
 }
 :where(.ch-surface, .ch-kit) [data-slot="text-area-error"]:empty,
 :where(.ch-surface, .ch-kit) [data-slot="date-field-error"]:empty {
@@ -221,7 +224,8 @@ button.ch-button--secondary {
   @apply text-sm text-zinc-600;
 }
 :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"] {
-  @apply text-sm font-medium text-red-700;
+  @apply text-sm font-medium;
+  color: color-mix(in oklab, var(--color-red-600) 65%, var(--ch-color-text));
 }
 :where(.ch-surface, .ch-kit) [data-slot="checkbox-group-error"]:empty {
   display: none;
@@ -278,7 +282,8 @@ button.ch-button--secondary {
 }
 /* RFC-0053 §3 (P7e): the form module's field errors, and its send button while a post is under way. */
 :where(.ch-surface, .ch-kit) [data-slot="form-field-error"] {
-  @apply block text-sm font-medium text-red-700;
+  @apply block text-sm font-medium;
+  color: color-mix(in oklab, var(--color-red-600) 65%, var(--ch-color-text));
 }
 :where(.ch-surface, .ch-kit) [data-slot="form-submit"][data-pending] {
   @apply opacity-80;
