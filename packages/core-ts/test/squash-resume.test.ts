@@ -184,7 +184,8 @@ function resumeSuite(open: () => Promise<SqlDriver>, seeds: number): void {
     }
     expect(refused).toBeGreaterThan(seeds);
     expect(folded).toBeGreaterThan(seeds);
-  });
+    // On D1 (Miniflare) it takes about 20 s in CI, and over 30 s on a slow runner.
+  }, 120_000);
 }
 
 describe("where a squash run stops (#973)", () => {

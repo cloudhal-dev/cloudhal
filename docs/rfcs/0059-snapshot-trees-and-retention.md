@@ -677,6 +677,24 @@ One PR each. The model is #787's (`gc-body-model.test.ts`). It gains an oracle f
 5. One release in which the daily check, running on marking builds, found no drift.
 6. One run on real D1, since no number here is from it.
 
+**Point 6, run on 2026-12-30:** a temporary D1 (Western Europe, Workers Paid) with nothing else on it; "old" is the save before #942 (a full read, no guard: the bench's `before`), "patched" has `CLOUDHAL_DIRTY_SET` on. Today's default, the full read with the guard, was not run. Times are seen from outside Cloudflare, the network included. Bodies stay in the Worker's memory, so R2 is not in them.
+
+| Nodes, one agent | Save p50 / p95, old | patched | Rows a snapshot reads, old | patched |
+|---|---|---|---|---|
+| 100 | 381 / 552 ms | 334 / 407 ms | 374 | 22 |
+| 1,000 | 367 / 492 ms | 347 / 569 ms | 2,513 | 23 |
+| 5,000 | 472 / 526 ms | 350 / 430 ms | 10,521 | 23 |
+
+| 20 agents, 1,000 nodes, saves sent a second | Old: refused, p50 / p95 | Patched: refused, p50 / p95, retries |
+|---|---|---|
+| 10 | 0 of 150, 403 / 772 ms | 0 of 150, 317 / 620 ms, 28 |
+| 20 | 0 of 300, 467 / 880 ms | 0 of 300, 324 / 609 ms, 137 |
+| 40 | 383 of 600, 1,817 / 2,841 ms | 103 of 600, 437 / 1,075 ms, 309 |
+
+- **D1 refuses work above a rate, which Miniflare never does:** "D1 DB is overloaded. Too many resources consumed within a 10 second window". One database took 20 saves a second either way; at 40 the patched snapshot saved 497 of 600 and the old one 217.
+- **Agents that save again at once, as fast as they can,** went over it in both arms: 847 and 659 saved in 30 s patched, 483 and 501 old, with more refusals than saves everywhere. Of what was saved, p95 was 739 ms in both runs, against 967 and 884. Patched had 0.7 retries a save, no unguarded snapshot, no shared parent and no repeated `node_history` row; the old one guards none, and 367 and 379 snapshots shared a parent.
+- **One agent's p95 at 1,000 nodes was worse patched** (569 against 492 ms), of 30 saves each. The half that differs, the snapshot, had a better p50 at every size (126–134 against 166–257 ms).
+
 ### A11. Questions for the owner, answered
 
 All three were answered on 2026-12-28 as recommended.
@@ -843,7 +861,7 @@ With 20 agents on one site of 1,000 nodes and 10 ms added per call (one run of t
 - `snapshot-patch.test.ts` covers every row of the table above.
 - With the default turned to on for one local run, 27 existing suites of `core-ts`, `mcp-server` and `api` passed unchanged (SQLite only).
 
-**Left open:** A7's case, an older build that deletes a node and takes no snapshot, is as A7 describes it. No number here is from real D1 (point 6 of "Before F").
+**Left open:** A7's case, an older build that deletes a node and takes no snapshot, is as A7 describes it. No number of this phase is from real D1; A10 has the later run (point 6 of "Before F").
 
 #### Implementation notes (phase E, #945)
 

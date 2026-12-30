@@ -15,6 +15,10 @@ import { type Recorded, type RecordInput, recordDirty } from "./patch.ts";
 export interface BenchEnv {
   DB: D1Database;
   HISTORY: DurableObjectNamespace<SiteHistory>;
+  /** On Miniflare: no token asked. */
+  OPEN?: boolean;
+  /** Deployed: what `authorization: Bearer` has to say. */
+  TOKEN?: string;
   /** `busy.ts` on Node: this driver instead of `DB`. */
   SQL?: SqlDriver;
 }
