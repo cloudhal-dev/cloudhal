@@ -14,6 +14,7 @@ import { SQL_LIMITS, type SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import type { GateSupport } from "./availability.ts";
 import { InvariantError } from "./errors.ts";
+import { gcImportFront } from "./gc/import-hold.ts";
 import { canonicalJson, sha256Hex } from "./hash.ts";
 import { checkHosts, hostStatements, hostsOf, type SiteHost } from "./hosts.ts";
 import { importListStatements } from "./list-values/site-plan.ts";
@@ -139,8 +140,8 @@ export interface ImportWrites {
   /** `node_history` of the added snapshots (RFC-0059 1b-2), after them. */
   history: SqlStatement[];
   /**
-   * One atomic batch: the guard over the nodes planned against, the project row if missing, the
-   * node set, its reference index, its hosts.
+   * One atomic batch: the guard over the nodes planned against, a fresh import hold, the project
+   * row if missing, the node set, its reference index, its hosts.
    */
   batch: SqlStatement[];
   /** The batch's guard (`runNodeBatch`); none when it writes no node. */
@@ -289,13 +290,18 @@ async function assertSnapshotsBacked(
   bundle: SiteBundleV1,
   snapshots: SnapshotRefs,
 ): Promise<void> {
+  // Each body once: most are in many snapshots, and a pull in pages leaves all of them out.
+  const backed = new Set<string>();
   for (const snap of snapshots)
-    for (const n of snap.refs)
+    for (const n of snap.refs) {
+      if (backed.has(n.hash)) continue;
       if (
         !Object.hasOwn(bundle.blobs, n.hash) &&
         !(await headNodeBody(to.blobs, bundle.siteId, n.hash))
       )
         throw new Error(`snapshot ${snap.id} references a missing blob ${n.hash}`);
+      backed.add(n.hash);
+    }
 }
 
 /** Snapshots are immutable: only the missing ones are inserted. */
@@ -397,17 +403,27 @@ function nodeBatch(
     lists: readonly SqlStatement[];
     at: string;
     actor: Actor | undefined;
+    /** The import adds or restores snapshots. */
+    history: boolean;
   },
 ): Pick<ImportWrites, "batch" | "guard" | "inserted" | "deleted"> {
   const { siteId } = bundle;
   const project = extra.project ? [extra.project] : [];
   const written = changes.rows.find((n) => n.kind === "site" && n.id === siteId) ?? siteRow;
   const hosts = hostStatements(extra.hosts, { siteId, hash: written.hash });
+  // RFC-0063 §2: a fresh hold token with the last of what the import writes, so an export in pages
+  // that read anything older starts again. The first snapshot batch's token is there too early.
+  const hold = () => gcImportFront(siteId, []);
   if (changes.unchanged || changes.conflict)
-    return { batch: [...project, ...hosts], inserted: 0, deleted: 0 };
+    return {
+      batch: [...project, ...hosts, ...(extra.history ? hold() : [])],
+      inserted: 0,
+      deleted: 0,
+    };
   const guard = nodeGuard(siteId, changes.target);
   const batch: SqlStatement[] = [
     ...guardStatements(guard, extra.at),
+    ...hold(),
     ...project,
     ...replaceNodes(
       siteId,
@@ -503,6 +519,7 @@ export async function prepareImport(
     lists,
     at,
     actor: options.actor,
+    history: snapshotWrites.length > 0,
   });
   const ledger = planLedger(bundle);
   const takedowns = (bundle.purged ?? []).map((p) => mediaBlobKey(siteId, p.sha256));

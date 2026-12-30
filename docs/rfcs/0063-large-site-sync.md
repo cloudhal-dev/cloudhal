@@ -1,9 +1,9 @@
 # RFC-0063: Moving a large site in pages
 
-- Status: phase 1 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11): it repairs backups that cannot be restored and edits that an import overwrites (#928). Phases 2–4 are proposed and wait for the owner's answers to §"Open questions".
+- Status: phase 1 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11): it repairs backups that cannot be restored and edits that an import overwrites (#928). Phases 2 and 3 accepted (2026-12-30, by the coordinating agent session, under the same authority). Phase 2 is built (#979); §2 says what it does, and "Built" there where that differs from the proposal. Phase 4 waits for a measurement on a real D1.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-28
 - Issue: #921 (found in #907).
-- Would amend, once accepted: RFC-0039 invariant 6 (one atomic batch of at most 1,000 statements), RFC-0059 §4.1a (how long an import holds off the sweep) and §5.3 (how `push` and `pull` negotiate).
+- Amends: RFC-0039 invariant 6 (one atomic batch of at most 1,000 statements), RFC-0059 §4.1a (which imports renew the hold) and §5.3 (how `pull` negotiates). Phase 4 would amend §4.1a again (how long an import holds off the sweep) and §5.3 for `push`.
 - Related: RFC-0008 §16 (a push and open releases), RFC-0058 §5 (live rooms), #922 (CPU on Workers Free, unmeasured), #925 (paged reads inside the store), #912 (dirty set, proposed).
 - Code read: `origin/main` at `8886cba6`. Paths below are under `packages/`; `sync*.ts` and `gc/` are in `core-ts/src/`.
 - Limits read on 2026-12-28:
@@ -66,18 +66,22 @@ This alone makes every archive restorable on a local project, and fixes `import 
 
 ```text
 GET  /api/admin/sites/:siteId/export                       → {project}
-GET  /api/admin/sites/:siteId/export/nodes?after=&refs=1   → node rows; with refs=1 only id, kind, rev, hash
+GET  /api/admin/sites/:siteId/export/nodes?after=&refs=1   → node rows; with refs=1 only id, kind, rev, hash, created_at
 GET  /api/admin/sites/:siteId/export/snapshots?after=      → @2 snapshot rows (folded ones left out, as today)
-POST /api/admin/sites/:siteId/export/objects               ← {buckets?, bodies?} (hashes) → {hash, body} rows
+POST /api/admin/sites/:siteId/export/objects               ← {buckets?, bodies?} (hashes) → {hash, body} rows, and the hashes the site does not have
 GET  /api/admin/sites/:siteId/export/ledger?after=         → takedowns
 ```
 
+Every answer also says when it was read (`at`) and which import the site last had (`lastImport`). `limit=` asks for fewer rows.
+
 - **Rows** are the NDJSON rows an archive holds (RFC-0039 §1), so there is no third format.
 - **A page** ends at 1 MB or 200 rows (2,000 with `refs=1`), and always holds at least one row. At most 200 objects cost 400 R2 calls. The numbers are in the features answer, so #922 can lower them without a new CLI.
-- **`after`** is the last key of the previous page. No state is kept on the server.
+- **`after`** is the last key of the previous page. No state is kept on the server. Nodes are ordered by kind, creation and id, which an index already has; that is why a `refs=1` row carries `created_at`.
 - **Sizes first.** A row may be 2 MB, so the server reads the lengths of the next rows and then only the rows that fit. No query returns much more than a page.
-- **Every page names the site's last import**: the token of its import hold (`gc/import-hold.ts`). Today only an import with new snapshots renews it; phase 2 makes every import do so.
+- **Every page names the site's last import**: the token of its import hold (`gc/import-hold.ts`). Before phase 2 only an import with new snapshots renewed it.
 - **Old snapshot rows** without a tree travel with their `nodes`, as `@2` already allows.
+
+**Built: the import's token.** Every import that writes anything renews the hold, in its *last* batch, together with the nodes. Renewing it only in the first batch would let an export start between the two and miss the new nodes. An import that finds nothing to write leaves the token, because a reader can miss nothing. The hold also does what it did before: an import that only changes nodes now waits for a running sweep (`gc_in_progress`) and keeps the sweep off for an hour.
 
 **One point in time.** An export's working copy is the site at one instant, `T`:
 
@@ -85,11 +89,13 @@ GET  /api/admin/sites/:siteId/export/ledger?after=         → takedowns
 2. Read all `refs=1` pages. `T` is the moment this pass starts.
 3. If a node is new, gone or has another hash, read those nodes again and repeat step 2.
 
-When a pass finds no difference, every node was read before `T` and found unchanged after it. Revs only move forward, so each node was in that state at `T`. The one write that can bring an old rev back is an import, so when the last import changes between two pages, the export starts again. After five passes the command stops: "the site is being edited; try again when the agents are idle".
+When a pass finds no difference, every node was read before `T` and found unchanged after it. Revs only move forward, so each node was in that state at `T`. The one write that can bring an old rev back is an import, so when the last import changes between two pages, the export starts again. After five passes the command stops: "the site is being edited; try again when the agents are idle". It also stops when a third reading meets another import.
 
 The history is every snapshot created up to `T`, and always the published one. Snapshots never change, so they need no second pass; only the last minute before `T` is read again, for rows that landed late. If the squash folds one while the export runs, its tree records may be gone: the CLI reads that row again and leaves it out, as today's export does. Takedowns are read last, and media they name are skipped.
 
-**`pull`** checks each page of bodies with the rules `importSite` has today (hash, contract, catalog, field types), stores them in the local blob store, and then calls `importSite` without them. `importSite` already accepts a bundle that leaves out bodies the target holds. The user's machine holds the current nodes and the tree records, not the history's bodies.
+**`pull`** checks each page of bodies with the rules `importSite` has today (hash, contract, catalog, field types), stores them in the local blob store, and then calls `importSite` without them. `importSite` already accepts a bundle that leaves out bodies the target holds. The user's machine holds the current nodes and the tree records, not the history's bodies. `importSite` still expands each snapshot there until phase 3. A local site with other content is refused as today, but before the history is read.
+
+A pull that breaks off is started again by hand: the bodies it stored are not asked for a second time. The CLI does not repeat a failed request by itself.
 
 ### 3. Writing in pages
 
@@ -194,10 +200,11 @@ Only the commit has to be atomic, and it is one `batch()`; there is no interacti
 |---|---|---|
 | New | New | Pages |
 | New | Old | No `sync` in the answer: today's bundle. If the Worker cannot do it, the CLI says to update the deployment |
-| Old | New | The bundle routes stay. A site they cannot carry gets `413 site_too_large`, decided from row counts or `Content-Length` before reading, naming the CLI version to install. Old CLIs already print a refusal's message |
+| Old | New | The bundle routes stay. A site they cannot carry gets `413 site_too_large` on a pull, decided from row counts and lengths before reading, naming the CLI version to install. Old CLIs already print a refusal's message. A push keeps today's limits until phase 4 |
 
-- **Self-host** runs the same Workers, so it gets the same routes and migration at its next start. The `413` is set only by the Cloudflare entry. Pages also pass nginx's default [1 MB body limit](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size), which refuses a larger push today.
-- **Migration:** three empty tables; the number is taken at merge. If #912 is accepted, the commit also marks the staged nodes as dirty.
+- **Self-host** runs the same Workers, so it gets the same routes and migration at its next start. It runs the same Cloudflare entry too, which sets the `413`, so the image's config switches it off (`CLOUDHAL_BUNDLE_LIMIT=off`). Pages also pass nginx's default [1 MB body limit](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size), which refuses a larger push today.
+- **The `413` refuses only what is certain to fail**, by lower bounds (`core-ts/src/export-pages/bundle-limit.ts`): more than 50 MB of nodes or of snapshot rows, a snapshot of more than 10,000 nodes, or 128 MB of nodes and history. A site just under them can still break the Worker as before; there a newer CLI helps too.
+- **Migration (phase 4):** three empty tables; the number is taken at merge. If #912 is accepted, the commit also marks the staged nodes as dirty.
 - **Going back:** an older Worker does not list `sync`, so CLIs use the bundle again. The tables stay, unread.
 
 ## Security & policy impact

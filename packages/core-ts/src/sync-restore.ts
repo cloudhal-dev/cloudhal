@@ -28,25 +28,30 @@ import { assertNodeBody } from "./sync-checks.ts";
 import { NODE_COLUMNS } from "./sync-nodes.ts";
 import { stableJson } from "./sync-published.ts";
 
+/** The ledger columns a takedown is made of. */
+export type TakedownRow = {
+  sha256: string;
+  purge_reason: string | null;
+  purge_legal: number | null;
+  purged_by: string | null;
+  purged_at: string | null;
+};
+
+export const takedownOf = (r: TakedownRow): BundlePurge => ({
+  sha256: r.sha256,
+  reason: r.purge_reason ?? "",
+  legal: r.purge_legal === 1,
+  by: r.purged_by ?? "",
+  at: r.purged_at ?? "",
+});
+
 /** The site's takedowns in the media ledger, by content (what a bundle's `purged` holds). */
 export async function siteTakedowns(sql: SqlDriver, siteId: string): Promise<BundlePurge[]> {
-  const rows = await sql.all<{
-    sha256: string;
-    purge_reason: string | null;
-    purge_legal: number | null;
-    purged_by: string | null;
-    purged_at: string | null;
-  }>(
+  const rows = await sql.all<TakedownRow>(
     "SELECT sha256, purge_reason, purge_legal, purged_by, purged_at FROM media_blobs WHERE site_id = ? AND state = 'purged' ORDER BY sha256",
     [siteId],
   );
-  return rows.map((r) => ({
-    sha256: r.sha256,
-    reason: r.purge_reason ?? "",
-    legal: r.purge_legal === 1,
-    by: r.purged_by ?? "",
-    at: r.purged_at ?? "",
-  }));
+  return rows.map(takedownOf);
 }
 
 /** A blob asset's media entry (`exportSite` and `restoreBundle`); none for other storage. */

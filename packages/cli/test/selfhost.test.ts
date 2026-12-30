@@ -426,6 +426,8 @@ describe("selfhost workerd config", () => {
     const adminStart = pinned.indexOf('(name = "admin", worker');
     expect(pinned.indexOf(pin)).toBeGreaterThan(adminStart);
     expect(pinned.indexOf(pin)).toBeLessThan(pinned.indexOf('(name = "admin-assets", assets'));
+    // RFC-0063: no Cloudflare limits on a bundle here.
+    expect(c).toContain('(name = "CLOUDHAL_BUNDLE_LIMIT", text = "off")');
     // RFC-0060 §6: the admin Worker trusts no Host for passkeys here; `off` turns them off
     const mode = (v: string) => `(name = "CLOUDHAL_PASSKEYS", text = "${v}")`;
     expect(c.split(mode("pinned"))).toHaveLength(2);

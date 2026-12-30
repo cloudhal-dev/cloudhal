@@ -8,10 +8,14 @@
  * The hold closes that gap with the sweep's own lease: the first batch takes `gc_state`'s lease for
  * the site under an `import:` token until now + {@link GC_IMPORT_HOLD_MS}. A sweep never takes a
  * site whose lease is live (`pickSite`, `takeLease`), so no pass starts on the site until the hold
- * runs out. The hold is never released: `sync.ts` is not changed, and an expired hold is a free
- * lease for the next sweep, so a stale one never wedges a site. A live sweep lease (any token that
- * is not `import:`) fails the batch the guard's way, `NOT NULL constraint failed: gc_objects.state`
- * (`GcInProgressError`, `gc_in_progress`), and the import is retried later.
+ * runs out. The hold is never released: an expired hold is a free lease for the next sweep, so a
+ * stale one never wedges a site. A live sweep lease (any token that is not `import:`) fails the
+ * batch the guard's way, `NOT NULL constraint failed: gc_objects.state` (`GcInProgressError`,
+ * `gc_in_progress`), and the import is retried later.
+ *
+ * The token also names the site's **last import** to an export in pages (RFC-0063 §2): every import
+ * that writes nodes or snapshots takes the hold again in its last graph batch (`sync-plan.ts`), so
+ * the new nodes and the new token are seen together or not at all.
  * Worker-safe.
  */
 import type { SqlStatement } from "@cloudhal/storage";

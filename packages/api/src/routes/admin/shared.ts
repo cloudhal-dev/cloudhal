@@ -1,6 +1,6 @@
 /** Shared by the operator (`/api/admin`) sub-apps: deps, the operator actor, no-store. */
 
-import type { StoragePair } from "@cloudhal/core-ts";
+import type { BundleLimits, PageLimits, StoragePair } from "@cloudhal/core-ts";
 import type { RenderDeps } from "@cloudhal/mcp-server/tools";
 import type { AiTransport } from "../../ai/client.ts";
 import type { PasskeyService } from "../../auth.ts";
@@ -16,6 +16,9 @@ export interface AdminDeps {
   mail?: boolean;
   /** RFC-0059 3a-C: `CLOUDHAL_GC` and the plan, for `/api/admin/gc`. */
   gc?: { readonly gc: string | undefined; readonly paid: boolean } | undefined;
+  /** RFC-0063: a Cloudflare Worker's limits on one bundle, and the pages' (`export.ts`). */
+  bundleLimits?: BundleLimits | undefined;
+  pageLimits?: PageLimits | undefined;
 }
 
 export function timingSafeEqual(a: string, b: string): boolean {

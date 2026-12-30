@@ -3,13 +3,18 @@
  * token (`Authorization: Bearer <CLOUDHAL_DEPLOY_TOKEN>`), not a user session: they exist before
  * any user does and move whole sites.
  *
- * - `GET  /api/admin/features[?siteId=]` → `{features: {bundles, snapshots?}}`: the site bundle
+ * - `GET  /api/admin/features[?siteId=]` → `{features: {bundles, sync, snapshots?}}`: the site bundle
  *   formats this server reads and writes (RFC-0059 §5.3); `cloudhal push`/`pull` use `@2` only when
- *   it is listed. With `siteId`, `snapshots: "tree/1"` once every snapshot row of that site has a
+ *   it is listed. `sync: {version, pageBytes, pageRows}`: it answers `…/export` (RFC-0063 §2). With `siteId`, `snapshots: "tree/1"` once every snapshot row of that site has a
  *   tree and keeps only its header (no row left to convert, none invalid, none with inline `nodes`;
  *   RFC-0059 §6.3, #685); absent otherwise, and for an unknown site
  * - `GET  /api/admin/sites/:siteId/bundle[?format=cloudhal.site-bundle@2]` → SiteBundle (export;
- *   `@1` unless `format` asks for another listed one)
+ *   `@1` unless `format` asks for another listed one); on Cloudflare 413 `site_too_large` for a site
+ *   that cannot fit one request
+ * - `GET  /api/admin/sites/:siteId/export`, `…/export/nodes[?after=][&refs=1]`,
+ *   `…/export/snapshots[?after=]`, `…/export/ledger[?after=]` and `POST …/export/objects` ←
+ *   {buckets?, bodies?}: the same site in pages (RFC-0063 §2, `cloudhal pull`), see
+ *   `admin/export.ts`
  * - `PUT  /api/admin/sites/:siteId/bundle?mode=bootstrap|replace` ← SiteBundle `@1` or `@2` (import)
  * - `PUT  /api/admin/sites/:siteId/domains` ← {primary} — the custom domain `cloudhal deploy` just
  *   routed becomes the site's primary hostname (used for preview links); others stay secondary
@@ -80,6 +85,7 @@ import { analyticsAdminRoutes } from "./admin/analytics.ts";
 import { blocksAdminRoutes } from "./admin/blocks.ts";
 import { catalogAdminRoutes } from "./admin/catalog.ts";
 import { commentsAdminRoutes } from "./admin/comments.ts";
+import { exportAdminRoutes } from "./admin/export.ts";
 import { gcAdminRoutes } from "./admin/gc.ts";
 import { ownerAdminRoutes } from "./admin/owner.ts";
 import { schedulesAdminRoutes } from "./admin/schedules.ts";
@@ -120,5 +126,6 @@ export function adminRoutes(deployToken: string, deps: AdminDeps): Hono<Env> {
         fieldOperationHandlers(() => OPERATOR_ACTOR),
       )
       .route("/", syncAdminRoutes(deps))
+      .route("/", exportAdminRoutes(deps))
   );
 }

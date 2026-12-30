@@ -7,7 +7,7 @@
  * Called by `describeSiteGraphStore` (better-sqlite3, D1, Durable Object SQLite).
  */
 import type { Actor, Site } from "@cloudhal/core-contracts";
-import type { SqlStatement } from "@cloudhal/storage";
+import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { describe, expect, it } from "vitest";
 import { GcInProgressError, gcConflict, isGcGuardError } from "./errors.ts";
 import { IMPORT_HOLD_PREFIX } from "./gc/import-hold.ts";
@@ -32,6 +32,23 @@ export const frontOf = (statements: readonly SqlStatement[]) => {
   );
   return at < 0 ? statements.length : at;
 };
+
+/** `sql`, telling `on` about each batch before it runs. */
+const watching = (
+  sql: SqlDriver,
+  on: (statements: readonly SqlStatement[]) => void,
+): SqlDriver => ({
+  name: sql.name,
+  get: (q, p) => sql.get(q, p),
+  all: (q, p) => sql.all(q, p),
+  run: (q, p) => sql.run(q, p),
+  batch: (s) => {
+    on(s);
+    return sql.batch(s);
+  },
+  exec: (q) => sql.exec(q),
+  close: async () => {},
+});
 
 export function gcImportSuite(ctx: SuiteContext): void {
   describe("RFC-0059 3a-C sync import against the sweep", () => {
@@ -154,6 +171,55 @@ export function gcImportSuite(ctx: SuiteContext): void {
       ]);
       await sql().batch(statements.slice(0, front));
       expect((await lease(site.id))?.lease_token?.startsWith(IMPORT_HOLD_PREFIX)).toBe(true);
+    });
+
+    it("every import that writes nodes or snapshots renews the hold with its last write (RFC-0063 §2)", async () => {
+      const store = ctx.store();
+      const site = await seedStarterSite(store, { name: "Import", slug: "import" });
+      await snapshot(site.id);
+      const old = await exportSite(pair(), site.id);
+      const page = (await store.listPages(site.id))[0];
+      if (!page) throw new Error("the starter site has no page");
+      await store.updatePage({ ...page, title: "Later" });
+      expect(await lease(site.id)).toBeUndefined();
+      const tokens = new Set<string | null | undefined>();
+      const renewed = async () => {
+        const token = (await lease(site.id))?.lease_token;
+        expect(token?.startsWith(IMPORT_HOLD_PREFIX)).toBe(true);
+        expect(tokens.has(token)).toBe(false);
+        tokens.add(token);
+      };
+      // Nodes only: the target has the snapshot.
+      expect((await importSite(pair(), old, { mode: "replace" })).snapshots).toBe(0);
+      await renewed();
+      // In the batch that writes the nodes: a reader cannot see the one without the other.
+      const batches: { nodes: boolean; hold: boolean }[] = [];
+      const seen = watching(sql(), (s) =>
+        batches.push({
+          nodes: s.some((x) => x.sql.startsWith("INSERT INTO nodes ")),
+          hold: s.some((x) => x.sql.startsWith("UPDATE gc_state SET lease_token")),
+        }),
+      );
+      await store.updatePage({
+        ...((await store.getPage(page.id)) as typeof page),
+        title: "Again",
+      });
+      await importSite({ sql: seen, blobs: ctx.blobs() }, old, { mode: "replace" });
+      expect(batches.filter((b) => b.nodes)).toEqual([{ nodes: true, hold: true }]);
+      await renewed();
+      // Snapshots only: the last batch renews what the first one took.
+      const s2 = await snapshot(site.id);
+      const more = await exportSite(pair(), site.id);
+      await sql().run("DELETE FROM snapshots WHERE id = ?", [s2.id]);
+      batches.length = 0;
+      const added = await importSite({ sql: seen, blobs: ctx.blobs() }, more);
+      expect(added).toMatchObject({ snapshots: 1, nodes: { unchanged: true } });
+      expect(batches.at(-1)).toEqual({ nodes: false, hold: true });
+      expect(batches.filter((b) => b.hold)).toHaveLength(2);
+      await renewed();
+      // Nothing to write: nothing a reader could have missed, so the token stays.
+      await importSite(pair(), more);
+      expect(tokens.has((await lease(site.id))?.lease_token)).toBe(true);
     });
 
     it("an import whose body is being collected writes no snapshot or bucket row", async () => {

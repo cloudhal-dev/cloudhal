@@ -99,12 +99,30 @@ function recordOf(source: RecordSource, hash: string): TreeRecord {
   return r as unknown as TreeRecord;
 }
 
-/** The tree `manifest` names, its leaves read from `source`; throws on a missing or odd record. */
-export function treeFromRecords(manifest: Manifest, source: RecordSource): LoadedTree {
+/** Records parsed and checked once, by hash, for a caller that reads many trees sharing them. */
+export type ParsedRecords = Map<string, TreeRecord>;
+
+function parsedRecord(source: RecordSource, hash: string, parsed?: ParsedRecords): TreeRecord {
+  const known = parsed?.get(hash);
+  if (known) return known;
+  const record = recordOf(source, hash);
+  parsed?.set(hash, record);
+  return record;
+}
+
+/**
+ * The tree `manifest` names, its leaves read from `source`; throws on a missing or odd record.
+ * With `parsed`, trees share the refs of the records they share.
+ */
+export function treeFromRecords(
+  manifest: Manifest,
+  source: RecordSource,
+  parsed?: ParsedRecords,
+): LoadedTree {
   const leaves = new Map<string, readonly TreeRef[]>();
   const leafHashes = new Map<string, string>();
   const addLeaf = (e: TreeEntry) => {
-    const record = recordOf(source, e[1]);
+    const record = parsedRecord(source, e[1], parsed);
     if (!isLeaf(record)) throw new Error(`snapshot tree record ${e[1]} is not a bucket`);
     leaves.set(e[0], record.refs);
     leafHashes.set(e[0], e[1]);
@@ -114,7 +132,7 @@ export function treeFromRecords(manifest: Manifest, source: RecordSource): Loade
       addLeaf(e);
       continue;
     }
-    const sub = recordOf(source, e[1]);
+    const sub = parsedRecord(source, e[1], parsed);
     if (isLeaf(sub)) throw new Error(`snapshot tree record ${e[1]} is not a sub-manifest`);
     for (const child of sub.buckets) {
       if (child[4] !== 1) throw new Error(`snapshot tree record ${e[1]} nests too deep`);

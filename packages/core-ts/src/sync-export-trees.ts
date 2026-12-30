@@ -31,6 +31,7 @@ import {
   inlineNodes,
   manifestOf,
   manifestRecordHashes,
+  type ParsedRecords,
   type RecordSource,
   treeFromRecords,
   treeRecordHashes,
@@ -67,20 +68,29 @@ export async function readSnapshotRows(sql: SqlDriver, siteId: string): Promise<
       seen.add(parent);
       parent = parents.get(parent) ?? null;
     }
-    const { parentId: _, ...header } = JSON.parse(row.body) as Record<string, unknown>;
-    const body = canonicalJson(parent === null ? header : { ...header, parentId: parent });
-    return { ...row, parent_id: parent, body };
+    return withParent(row, parent);
   });
 }
 
-/** The stored trees of a site's rows, and every row's refs. */
+/** `row` naming another parent, in its column and in its body: its own was folded. */
+export function withParent(row: SnapshotTreeRow, parent: string | null): SnapshotTreeRow {
+  const { parentId: _, ...header } = JSON.parse(row.body) as Record<string, unknown>;
+  const body = canonicalJson(parent === null ? header : { ...header, parentId: parent });
+  return { ...row, parent_id: parent, body };
+}
+
+/**
+ * The stored trees of a site's rows. Each distinct record is held and parsed once; a row's tree or
+ * refs are put together when asked for and not kept, so memory follows the records and not the
+ * snapshots times their nodes (RFC-0063: 1,000 snapshots of 10,000 nodes were 10 million refs).
+ */
 export interface StoredTrees {
-  /** Each row's node refs, by snapshot id: from its tree, or its inline `nodes`. */
-  readonly refs: Map<string, NodeRef[]>;
-  /** The rows whose stored tree could be read whole, by snapshot id. */
-  readonly trees: Map<string, LoadedTree>;
+  /** The row's stored tree; undefined when it has none that can be read whole. */
+  treeOf(row: SnapshotTreeRow): LoadedTree | undefined;
+  /** The row's node refs: from its tree, or its inline `nodes`; throws when it has neither. */
+  refsOf(row: SnapshotTreeRow): NodeRef[];
   /** Record texts read from `snapshot_buckets`, by hash. */
-  readonly records: Map<string, string>;
+  readonly records: ReadonlyMap<string, string>;
 }
 
 async function readRecords(
@@ -101,7 +111,7 @@ async function readRecords(
 }
 
 /** A row's stored manifest; undefined for a row without one (or one that does not read). */
-function storedManifest(row: SnapshotTreeRow): Manifest | undefined {
+export function storedManifest(row: SnapshotTreeRow): Manifest | undefined {
   if (row.tree === null || row.root === null || row.root === INVALID_ROOT) return undefined;
   try {
     return manifestOf(row.tree);
@@ -116,46 +126,79 @@ export async function storedTrees(
   siteId: string,
   rows: readonly SnapshotTreeRow[],
 ): Promise<StoredTrees> {
+  const manifests = rows.flatMap((row) => storedManifest(row) ?? []);
+  const records = new Map<string, string>();
+  const source: RecordSource = (h) => records.get(h);
+  const read = (from?: RecordSource) =>
+    readRecords(
+      sql,
+      siteId,
+      manifests.flatMap((m) => manifestRecordHashes(m, from)),
+      records,
+    );
+  await read();
+  await read(source);
+  return treesOver(rows, records);
+}
+
+/** The trees of `rows` over records already at hand. */
+export function treesOver(
+  rows: readonly SnapshotTreeRow[],
+  records: ReadonlyMap<string, string>,
+): StoredTrees {
+  const source: RecordSource = (h) => records.get(h);
   const manifests = new Map<string, Manifest>();
   for (const row of rows) {
     const m = storedManifest(row);
     if (m) manifests.set(row.id, m);
   }
-  const records = new Map<string, string>();
-  const source: RecordSource = (h) => records.get(h);
-  await readRecords(
-    sql,
-    siteId,
-    [...manifests.values()].flatMap((m) => manifestRecordHashes(m)),
-    records,
-  );
-  await readRecords(
-    sql,
-    siteId,
-    [...manifests.values()].flatMap((m) => manifestRecordHashes(m, source)),
-    records,
-  );
-  const trees = new Map<string, LoadedTree>();
-  const refs = new Map<string, NodeRef[]>();
-  for (const row of rows) {
+  const parsed: ParsedRecords = new Map();
+  const treeOf = (row: SnapshotTreeRow) => {
     const m = manifests.get(row.id);
-    let tree: LoadedTree | undefined;
     try {
-      tree = m && treeFromRecords(m, source);
+      return m && treeFromRecords(m, source, parsed);
     } catch {
-      tree = undefined; // a record missing from the store: the row travels as v1
+      return undefined; // a record missing from the store: the row travels as v1
     }
-    if (tree) trees.set(row.id, tree);
-    refs.set(row.id, tree ? treeRefs(tree).map(toNodeRef) : inlineNodes(row));
+  };
+  const refsOf = (row: SnapshotTreeRow) => {
+    const tree = treeOf(row);
+    return tree ? treeRefs(tree).map(toNodeRef) : inlineNodes(row);
+  };
+  return { treeOf, refsOf, records };
+}
+
+/**
+ * For each of `rows`, in the order given, the refs of its buckets that no row before it had (a row
+ * without a tree: all of its refs), in `refsOf`'s order. Rows share most of their buckets, so all
+ * of a history's refs are read in time near its distinct records.
+ */
+export function* freshRefs(
+  rows: Iterable<SnapshotTreeRow>,
+  stored: StoredTrees,
+): Generator<NodeRef[]> {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const tree = stored.treeOf(row);
+    if (!tree) {
+      yield inlineNodes(row);
+      continue;
+    }
+    const fresh = [...tree.leaves].filter(([key]) => {
+      const hash = tree.leafHashes.get(key) as string;
+      if (seen.has(hash)) return false;
+      seen.add(hash);
+      return true;
+    });
+    yield treeRefs({ ...tree, leaves: new Map(fresh) }).map(toNodeRef);
   }
-  return { refs, trees, records };
 }
 
 /** The Snapshot v2 header of a row with a stored tree, as canonical JSON. */
-function headerOf(row: SnapshotTreeRow, tree: LoadedTree, root: string): SnapshotTreeRow {
+function headerOf(row: SnapshotTreeRow, manifest: Manifest, root: string): SnapshotTreeRow {
   const body = JSON.parse(row.body) as Record<string, unknown>;
-  const count = tree.manifest.buckets.reduce((n, e) => n + e[2], 0);
-  const bytes = tree.manifest.buckets.reduce((n, e) => n + e[3], 0);
+  const count = manifest.buckets.reduce((n, e) => n + e[2], 0);
+  const bytes = manifest.buckets.reduce((n, e) => n + e[3], 0);
   const { nodes: _, ...rest } = body;
   const header =
     rest.schemaVersion === 2
@@ -165,17 +208,24 @@ function headerOf(row: SnapshotTreeRow, tree: LoadedTree, root: string): Snapsho
 }
 
 /**
- * A stored row as `@1` carries it: its v1 body, with `nodes` rebuilt from `refs` (its tree's) when
- * the row stores the header only (#685), and no tree columns.
+ * A stored row as an `@2` row, from the row alone (an export in pages, RFC-0063 §2): its header
+ * with its tree, or, without a tree, its v1 body. Unlike `treeSnapshotRows` it builds no tree and
+ * does not look whether the tree's records are there.
  */
-export function bundleV1Row(
-  row: SnapshotTreeRow,
-  refs: readonly NodeRef[] | undefined,
-): SnapshotRow {
+export function pageRow(row: SnapshotTreeRow): SnapshotTreeRow {
+  const manifest = storedManifest(row);
+  return manifest && row.root !== null ? headerOf(row, manifest, row.root) : v1Row(row);
+}
+
+/**
+ * A stored row as `@1` carries it: its v1 body, with `nodes` rebuilt from its tree when the row
+ * stores the header only (#685), and no tree columns.
+ */
+export function bundleV1Row(row: SnapshotTreeRow, stored: StoredTrees): SnapshotRow {
   const { root: _r, tree: _t, node_count: _c, body_bytes: _b, ...v1 } = row;
   const body = JSON.parse(row.body) as Record<string, unknown>;
-  if (Array.isArray(body.nodes) || refs === undefined) return v1;
-  return { ...v1, body: canonicalJson({ ...body, nodes: refs }) };
+  if (Array.isArray(body.nodes)) return v1;
+  return { ...v1, body: canonicalJson({ ...body, nodes: stored.refsOf(row) }) };
 }
 
 const v1Row = (row: SnapshotTreeRow): SnapshotTreeRow => ({
@@ -246,10 +296,10 @@ export async function treeSnapshotRows(
   const snapshots: SnapshotTreeRow[] = [];
   let parent: LoadedTree | undefined;
   for (const row of input.rows) {
-    const stored = input.stored.trees.get(row.id);
+    const stored = input.stored.treeOf(row);
     if (stored && row.root !== null) {
       take(stored);
-      snapshots.push(headerOf(row, stored, row.root));
+      snapshots.push(headerOf(row, stored.manifest, row.root));
       parent = stored;
       continue;
     }

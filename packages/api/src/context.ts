@@ -8,7 +8,7 @@ import type {
 } from "@cloudhal/agent-runtime";
 import type { AnalyticsService } from "@cloudhal/analytics/service";
 import type { Actor } from "@cloudhal/core-contracts";
-import type { SiteGraphStore, StoragePair } from "@cloudhal/core-ts";
+import type { BundleLimits, PageLimits, SiteGraphStore, StoragePair } from "@cloudhal/core-ts";
 import type { SchedulerControl } from "@cloudhal/core-ts/releases";
 import type { FormTransports } from "@cloudhal/forms";
 import type { SqlFormStore } from "@cloudhal/forms/sql";
@@ -116,6 +116,13 @@ export interface ApiDeps {
     readonly storage: StoragePair;
     /** RFC-0059 3a-C: `CLOUDHAL_GC` and the plan, for `/api/admin/gc` (defaults: unset, free). */
     readonly gc?: { readonly gc: string | undefined; readonly paid: boolean };
+    /**
+     * RFC-0063: refuse (413 `site_too_large`) a bundle that cannot fit a Worker's request on
+     * Cloudflare. Only its entry sets it: a Node server and the self-host image have no such limits.
+     */
+    readonly bundleLimits?: BundleLimits | undefined;
+    /** RFC-0063 §2: how large a page of `/export` is (default `PAGE_LIMITS`). */
+    readonly pageLimits?: PageLimits | undefined;
   };
   /** Reported by `/api/instance` (who may create accounts). */
   readonly signUp?: "first-user" | "closed" | "open";

@@ -46,6 +46,7 @@ export {
   type OwnerTransferResult,
   transferOwner,
 } from "./commands/owner.ts";
+export { pullSite } from "./commands/pull.ts";
 export {
   automationsEnabled,
   type LocalScheduler,
@@ -64,7 +65,7 @@ export {
 export { resolveBuildSnapshot, type SnapshotOptions, snapshot } from "./commands/snapshot.ts";
 export { type StudioHandle, type StudioOptions, studio } from "./commands/studio.ts";
 export { describeSetup, type StudioSetup } from "./commands/studio-auth.ts";
-export { pullSite, pushSite, type SyncOptions } from "./commands/sync.ts";
+export { pushSite, type SyncOptions } from "./commands/sync.ts";
 export {
   type AnalyticsConfig,
   CONFIG_FILE,
