@@ -1,5 +1,27 @@
 # @cloudhal/api
 
+## 0.21.0
+
+### Minor Changes
+
+- 62fe0b4: The Owner can approve a copy of one site (RFC-0064): the server part of a `cloudhal pull` that needs no deployment token. An approval in a signed-in session gives a one-use code, which the command exchanges for a token that only reads that site and ends after an hour. Studio asks the Owner on its own page (`/pull/approve`), and Site settings show a running copy with **Stop**. The command follows. New table `export_grants` (migration 0057).
+
+### Patch Changes
+
+- ceb3798: A command that comes with the wrong deployment token (`cloudhal pull`, `push`, every `--remote` command) now fails with an answer that says so, where the right token is, and that Workers Builds makes a new one in every build.
+- Updated dependencies [62fe0b4]
+- Updated dependencies [3508af7]
+  - @cloudhal/storage@0.21.0
+  - @cloudhal/core-ts@0.21.0
+  - @cloudhal/astro-renderer@0.21.0
+  - @cloudhal/agent-runtime@0.21.0
+  - @cloudhal/analytics@0.21.0
+  - @cloudhal/comments@0.21.0
+  - @cloudhal/forms@0.21.0
+  - @cloudhal/mcp-server@0.21.0
+  - @cloudhal/schedules@0.21.0
+  - @cloudhal/core-contracts@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes

@@ -1,5 +1,18 @@
 # @cloudhal/astro-renderer
 
+## 0.21.0
+
+### Patch Changes
+
+- 3508af7: Sites on Astro 7.5.3 and later have their styles again. New projects opened without the CSS for the header, footer, menu and search, in `cloudhal dev` and when deployed (#1009).
+- Updated dependencies [62fe0b4]
+  - @cloudhal/storage@0.21.0
+  - @cloudhal/core-ts@0.21.0
+  - @cloudhal/analytics@0.21.0
+  - @cloudhal/comments@0.21.0
+  - @cloudhal/forms@0.21.0
+  - @cloudhal/core-contracts@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes
