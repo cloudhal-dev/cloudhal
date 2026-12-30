@@ -269,6 +269,8 @@ export interface MessageParams {
   "editor.surface.title": { count: string | number };
   "editor.words": { count: number };
   "errors.api.status": { status: string | number };
+  "exportApproval.description": { site: string | number };
+  "exportApproval.running.times": { start: string | number; end: string | number };
   "fields.builder.menuFor": { name: string | number };
   "fields.builder.moveDown": { name: string | number };
   "fields.builder.moveUp": { name: string | number };

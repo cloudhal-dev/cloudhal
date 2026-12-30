@@ -12,9 +12,9 @@ export function usePlayground(): PlaygroundInfo | undefined {
   return instance.data?.features.playground;
 }
 
-/** Account screens a playground refuses (people, agent keys and skills, sign-in settings). */
+/** Screens a playground refuses (people, agent keys and skills, sign-in settings, a site copy). */
 export function isPlaygroundBlockedPath(pathname: string): boolean {
-  return /^\/(agents|team|account)(\/|$)/.test(pathname);
+  return /^\/(agents|team|account|pull)(\/|$)/.test(pathname);
 }
 
 /** Whole minutes until `expiresAt`: 0 once it has passed, at least 1 before. */

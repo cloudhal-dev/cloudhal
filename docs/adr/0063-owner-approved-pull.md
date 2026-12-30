@@ -1,7 +1,7 @@
 # ADR-0063: The Owner approves a pull, and the command gets a short, read-only token
 
 - Status: Accepted
-- Date: 2026-12-30 (decided by Halil). RFC-0064 was accepted the same day with every open question's recommended answer. The server is built (#1007); Studio's page and the command are not.
+- Date: 2026-12-30 (decided by Halil). RFC-0064 was accepted the same day with every open question's recommended answer. The server (#1007) and Studio's page (#1011) are built; the command is not.
 - Related: RFC-0064, issue #998, #1000 (comes first), RFC-0005 / ADR-0018 (roles), RFC-0044 (OAuth for agents), RFC-0060 / ADR-0061 (recent sign-in), RFC-0063 (paged pull)
 - Sources:
   - The code on `origin/main`, read 2026-12-30.

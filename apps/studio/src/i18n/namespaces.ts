@@ -23,6 +23,7 @@ import type { messages as collections } from "./lazy/collections.en.ts";
 import type { messages as comments } from "./lazy/comments.en.ts";
 import type { messages as commentsSettings } from "./lazy/commentsSettings.en.ts";
 import type { messages as connectedAgents } from "./lazy/connectedAgents.en.ts";
+import type { messages as exportApproval } from "./lazy/exportApproval.en.ts";
 import type { messages as fields } from "./lazy/fields.en.ts";
 import type { messages as forms } from "./lazy/forms.en.ts";
 import type { messages as formsSettings } from "./lazy/formsSettings.en.ts";
@@ -56,6 +57,7 @@ export interface NamespaceCatalogs {
   comments: DeepString<(typeof comments)["comments"]>;
   commentsSettings: DeepString<(typeof commentsSettings)["commentsSettings"]>;
   connectedAgents: DeepString<(typeof connectedAgents)["connectedAgents"]>;
+  exportApproval: DeepString<(typeof exportApproval)["exportApproval"]>;
   fields: DeepString<(typeof fields)["fields"]>;
   forms: DeepString<(typeof forms)["forms"]>;
   formsSettings: DeepString<(typeof formsSettings)["formsSettings"]>;

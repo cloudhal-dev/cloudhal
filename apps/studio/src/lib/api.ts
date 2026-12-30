@@ -249,6 +249,7 @@ import { approvalsApi } from "./api/approvals.ts";
 import { collectionsApi } from "./api/collections.ts";
 import { commentsApi } from "./api/comments.ts";
 import { contentApi } from "./api/content.ts";
+import { exportGrantsApi } from "./api/export-grants.ts";
 import { formsApi } from "./api/forms.ts";
 import { historyApi } from "./api/history.ts";
 import { liveApi } from "./api/live.ts";
@@ -300,6 +301,7 @@ export const api = {
   activity: agentsApi.activity,
   agentKeys: agentsApi.agentKeys,
   agentGrants: agentGrantsApi,
+  exportGrants: exportGrantsApi,
   assets: mediaApi,
   analytics: analyticsApi,
   comments: commentsApi,

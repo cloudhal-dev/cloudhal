@@ -1,6 +1,6 @@
 # RFC-0064: `cloudhal pull` with the Owner's approval
 
-- Status: Accepted (2026-12-30, by Halil, with the recommended answer to each of the five questions). See ADR-0063. Built so far: #1000 and the server (#1007, rollout step 2).
+- Status: Accepted (2026-12-30, by Halil, with the recommended answer to each of the five questions). See ADR-0063. Built so far: #1000, the server (#1007, rollout step 2) and Studio's page (#1011, step 3).
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-30
 - Issue: #998
 - Related: RFC-0005 (roles, I1, I7, I15), RFC-0044 (OAuth for agents), RFC-0048 (upload links), RFC-0060 (fresh sign-in, passkeys), RFC-0061 / ADR-0062 (audit channel), RFC-0063 (paged pull and push), [deploy-button.md](../guides/deploy-button.md)
@@ -50,6 +50,8 @@ POST /api/sites/:siteId/export-grants          { challenge }        → { id, co
 POST /api/export-grants/redeem                 { code, verifier }   → { token, expiresAt, siteId, approvedBy }
 DELETE /api/export-grants/current              Bearer <token>       → 204, when the pull ends
 ```
+
+**Cancel** takes the browser to the same address with `error=access_denied` and the `state`, so the command stops waiting (#1011).
 
 | Route | Requirement |
 |---|---|
