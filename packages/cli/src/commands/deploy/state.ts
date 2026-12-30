@@ -1,5 +1,6 @@
 /** Deploy secrets (generated once per project) and the last deploy's state under `.cloudhal/deploy`. */
-import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { access, chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { SchedulerTicker, WorkersPlan } from "../../cloudflare/config.ts";
 
@@ -71,27 +72,67 @@ export function randomSecret(): string {
     .replace(/=+$/, "");
 }
 
-/** Secrets are generated once per project and reused on every deploy. */
-export async function loadOrCreateSecrets(dir: string): Promise<DeploySecrets> {
-  const file = path.join(dir, "secrets.json");
-  let current: Partial<DeploySecrets> = {};
-  try {
-    current = JSON.parse(await readFile(file, "utf8")) as Partial<DeploySecrets>;
-  } catch {
-    // first deploy
-  }
-  const secrets = { ...current } as DeploySecrets;
+const secretsPath = (dir: string) => path.join(dir, "secrets.json");
+/** SHA-256 by name of the secrets a dry run made: no Worker has these values yet (#1000). */
+const trialPath = (dir: string) => path.join(dir, "trial-secrets.json");
+
+const readJson = async <T>(file: string): Promise<T | undefined> =>
+  readFile(file, "utf8").then(
+    (text) => JSON.parse(text) as T,
+    () => undefined,
+  );
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+
+const has = (secrets: Partial<DeploySecrets>, key: (typeof SECRET_KEYS)[number]) =>
+  (secrets[key]?.length ?? 0) >= 32;
+
+/** A missing or unreadable file is a first deploy's: `secretsGuard` asks the Workers then. */
+const readSecrets = async (dir: string): Promise<Partial<DeploySecrets>> =>
+  (await readJson<Partial<DeploySecrets>>(secretsPath(dir)).catch(() => undefined)) ?? {};
+
+/** The secrets a deploy from here would set for the first time: missing, or made by a dry run. */
+export async function newSecretKeys(dir: string): Promise<(typeof SECRET_KEYS)[number][]> {
+  const secrets = await readSecrets(dir);
+  const trial = (await readJson<Record<string, string>>(trialPath(dir)).catch(() => {})) ?? {};
+  return SECRET_KEYS.filter(
+    (key) => !has(secrets, key) || trial[key] === sha256(secrets[key] as string),
+  );
+}
+
+/**
+ * Secrets are generated once per project and reused on every deploy. `keep` names those that stay
+ * on the Workers and are not known here; `trial` (a dry run) remembers which ones were new.
+ */
+export async function loadOrCreateSecrets(
+  dir: string,
+  options: { keep?: readonly string[]; trial?: boolean } = {},
+): Promise<DeploySecrets> {
+  const file = secretsPath(dir);
+  const secrets = { ...(await readSecrets(dir)) } as DeploySecrets;
+  const made: Record<string, string> = {};
   let changed = false;
-  for (const key of SECRET_KEYS)
-    if (!secrets[key] || secrets[key].length < 32) {
+  for (const key of SECRET_KEYS) {
+    if (options.keep?.includes(key)) {
+      changed ||= key in secrets;
+      delete (secrets as Partial<DeploySecrets>)[key];
+    } else if (!has(secrets, key)) {
       secrets[key] = randomSecret();
+      made[key] = sha256(secrets[key]);
       changed = true;
     }
+  }
   if (changed) {
     await mkdir(dir, { recursive: true });
+    if (options.trial) {
+      const before = await readJson<Record<string, string>>(trialPath(dir)).catch(() => {});
+      await writeFile(trialPath(dir), `${JSON.stringify({ ...before, ...made }, null, 2)}\n`);
+    }
     await writeFile(file, `${JSON.stringify(secrets, null, 2)}\n`, { mode: 0o600 });
     await chmod(file, 0o600);
   }
+  // Last, so a deploy that stops before this asks the Workers again.
+  if (!options.trial) await rm(trialPath(dir), { force: true });
   return secrets;
 }
 

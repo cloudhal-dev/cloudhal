@@ -71,6 +71,7 @@ import {
 } from "./deploy/prepare.ts";
 import { deployRelease } from "./deploy/release/index.ts";
 import { downgradeGuard } from "./deploy/schedules-guard.ts";
+import { secretsGuard } from "./deploy/secrets-guard.ts";
 import { attachedWorkers } from "./deploy/served-sites.ts";
 import { commentsResult, formsResult } from "./deploy/settings.ts";
 import { shipWorkers } from "./deploy/ship.ts";
@@ -108,13 +109,14 @@ export async function deploy(options: DeployOptions): Promise<DeployResult> {
   // RFC-0034 §4: a site Worker that joins another installation deploys only itself.
   if ((await readProjectConfig(options.projectDir)).installation) return deployAttached(options);
   const ctx = await loadDeploy(options);
+  const kept = await secretsGuard(ctx); // #1000: before anything is created or replaced
   const { cfg, log, previous, names } = ctx;
   const { analytics, comments } = await analyticsAndComments(ctx);
   const studioDir = await studioDirFor(ctx);
   const { withIds, databaseCreated } = await provision(ctx);
   // 2. secrets (Workers Builds: kept on the Workers); 2b. RFC-0008: never deploy code that
   // ignores holds and gates over open releases
-  const secrets = await deploySecrets(ctx);
+  const secrets = await deploySecrets(ctx, kept);
   if (!options.dryRun && previous?.adminUrl && !ctx.workersBuilds) {
     const token = secrets.known.CLOUDHAL_DEPLOY_TOKEN as string;
     await downgradeGuard(options, { adminUrl: previous.adminUrl, token }, log);

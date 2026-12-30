@@ -79,7 +79,7 @@ const PROJECT = `  cloudhal init <dir> [--name <name>] [--starter blog]   create
 
 /** deploy, domain, push, pull: the Cloudflare deployment. */
 const CLOUDFLARE = `  cloudhal deploy [--name <base>] [--dry-run] [--jurisdiction eu] [--scheduler cron|alarm] [--plan free|paid]
-                  [--force-downgrade] [--no-build-studio] [--no-doctor]
+                  [--force-downgrade] [--keep-secrets] [--no-build-studio] [--no-doctor]
                   [--release [--from <dir>] [--allow-single-factor] [--discard-local-theme]]
                                                           site + admin Workers on Cloudflare (uses wrangler login);
                                                           --jurisdiction eu keeps a newly created D1 database
@@ -88,7 +88,10 @@ const CLOUDFLARE = `  cloudhal deploy [--name <base>] [--dry-run] [--jurisdictio
                                                           --plan sizes scheduler ticks for the account's Workers
                                                           plan (default free; remembered);
                                                           --force-downgrade deploys older schedules code over
-                                                          open releases and time gates; from the monorepo a
+                                                          open releases and time gates; --keep-secrets
+                                                          deploys without this project's secrets.json:
+                                                          the live Workers keep theirs, only the
+                                                          deployment token is new; from the monorepo a
                                                           stale apps/studio/dist is rebuilt first
                                                           (--no-build-studio: fail instead);
                                                           runs cloudhal doctor first and stops only on

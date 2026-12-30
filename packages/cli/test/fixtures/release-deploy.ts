@@ -195,6 +195,8 @@ export function recordingWrangler(): {
   const run: WranglerRunner = async (args, { cwd }) => {
     calls.push({ args, cwd });
     const ok = (stdout = "") => ({ code: 0, stdout, stderr: "", records: [] });
+    if (args[0] === "secret")
+      return { code: 1, stdout: "", stderr: "This Worker does not exist [10007]", records: [] };
     if (args[0] === "d1" && args[1] === "info")
       return created
         ? ok(JSON.stringify({ uuid: "11111111-2222-3333-4444-555555555555" }))

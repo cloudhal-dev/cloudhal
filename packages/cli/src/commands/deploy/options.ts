@@ -52,6 +52,11 @@ export interface DeployOptions extends ReleaseDeployOptions {
    */
   readonly forceDowngrade?: boolean;
   /**
+   * `--keep-secrets`: this project lost its `secrets.json`. The secrets the live Workers have stay
+   * there, and only the deployment token is made again. Without it such a deploy stops (#1000).
+   */
+  readonly keepSecrets?: boolean;
+  /**
    * `--plan free|paid`: the account's Workers plan, which sizes each scheduler tick (RFC-0008 §8.2,
    * `CLOUDHAL_TICK_BUDGET`). Default: `cloudhal.json` `schedules.plan`, else what the last deploy
    * used, else `free`. Remembered in `state.json`.
