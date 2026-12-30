@@ -12,7 +12,7 @@
 import type { ContentEntry, Site } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
 import { fieldAssetRefs, migratedFieldValues, siteFieldDefinitions } from "./field-refs.ts";
-import { assetRefsOf } from "./refs.ts";
+import { type AssetRefUse, assetRefsOf } from "./refs.ts";
 
 /** Each rebuild `INSERT` stays below this many bytes, SQL and parameters together (D1: 100 KB). */
 export const REFS_STATEMENT_BYTES = 90_000;
@@ -46,6 +46,19 @@ export function chunks(items: readonly string[], budget: number): string[] {
   return out;
 }
 
+/** The assets one node refers to, its entry fields read with the site's definitions `defs`. */
+export function nodeAssetRefs(
+  defs: ReturnType<typeof siteFieldDefinitions>,
+  row: { readonly kind: string; readonly body: string },
+): AssetRefUse[] {
+  const node = JSON.parse(row.body);
+  const refs = assetRefsOf(row.kind, node);
+  if (row.kind !== "contentEntry") return refs;
+  const entry = node as ContentEntry;
+  const own = defs[entry.collection] ?? [];
+  return [...refs, ...fieldAssetRefs(own, migratedFieldValues(own, entry.fields))];
+}
+
 /** `asset_refs` for a whole site from node rows: one `DELETE`, then `INSERT`s below 90 KB each. */
 export function refsRebuild(
   siteId: string,
@@ -54,17 +67,9 @@ export function refsRebuild(
   const siteRow = rows.find((r) => r.kind === "site" && r.id === siteId);
   const defs = siteRow ? siteFieldDefinitions(JSON.parse(siteRow.body) as Site) : {};
   const all = new Set<string>();
-  for (const r of rows) {
-    const node = JSON.parse(r.body);
-    const refs = assetRefsOf(r.kind, node);
-    if (r.kind === "contentEntry") {
-      const entry = node as ContentEntry;
-      const own = defs[entry.collection] ?? [];
-      refs.push(...fieldAssetRefs(own, migratedFieldValues(own, entry.fields)));
-    }
-    for (const ref of refs)
+  for (const r of rows)
+    for (const ref of nodeAssetRefs(defs, r))
       all.add(JSON.stringify({ a: ref.assetId, n: r.id, k: r.kind, f: ref.field }));
-  }
   const fixed = encoder.encode(INSERT_SQL + siteId + siteId).length;
   return [
     { sql: "DELETE FROM asset_refs WHERE site_id = ?", params: [siteId] },

@@ -169,6 +169,31 @@ export function replaceNodes(
   ];
 }
 
+/** A staged node's columns besides its body, as `site_import_nodes.meta` holds them. */
+export const stagedMeta = (n: NodeRow): string =>
+  JSON.stringify([n.kind, n.key, n.rev, n.hash, n.created_at, n.updated_at]);
+
+/**
+ * The staged nodes of an import in pages (`import-pages/`, RFC-0063 §3) take the place of the
+ * site's own; the others stay as they are. Marks the site as `replaceNodes` does.
+ */
+export function placeStagedNodes(siteId: string, author: MarkAuthor, fresh: boolean) {
+  const meta = [0, 1, 2, 3].map((i) => `json_extract(i.meta, '$[${i}]')`).join(", ");
+  return [
+    {
+      sql: "DELETE FROM nodes WHERE site_id = ? AND id IN (SELECT node_id FROM site_import_nodes WHERE site_id = ?)",
+      params: [siteId, siteId],
+    },
+    {
+      sql: `INSERT INTO nodes (id, site_id, kind, key, rev, hash, body, created_at, updated_at, marked)
+SELECT i.node_id, i.site_id, ${meta}, i.body, json_extract(i.meta, '$[4]'), json_extract(i.meta, '$[5]'), json_extract(i.meta, '$[3]')
+FROM site_import_nodes i WHERE i.site_id = ? AND i.body IS NOT NULL`,
+      params: [siteId],
+    },
+    wholeSiteMark(siteId, author, fresh ? WHOLE_SITE_HOLD_MS : 0),
+  ] satisfies SqlStatement[];
+}
+
 /** A new guard over `base`, every node of the site as the plan read them. */
 export function nodeGuard(siteId: string, base: readonly NodeState[]): NodeGuard {
   return {

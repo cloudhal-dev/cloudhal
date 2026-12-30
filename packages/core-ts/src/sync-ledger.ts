@@ -39,7 +39,9 @@ function purgedRow(siteId: string, p: BundlePurge, ts: string): SqlStatement {
 }
 
 /** Ledger rows for the bundle's media and takedowns. */
-export function planLedger(bundle: SiteBundleV1): SqlStatement[] {
+export function planLedger(
+  bundle: Pick<SiteBundleV1, "siteId" | "media" | "purged">,
+): SqlStatement[] {
   const { siteId } = bundle;
   const ts = new Date().toISOString();
   return [

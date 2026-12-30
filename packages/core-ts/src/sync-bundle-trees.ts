@@ -86,7 +86,8 @@ export function manifestOf(text: string, what = "snapshot tree"): Manifest {
   return m as unknown as Manifest;
 }
 
-function recordOf(source: RecordSource, hash: string): TreeRecord {
+/** The record `hash` names in `source`, its shape checked. */
+export function recordOf(source: RecordSource, hash: string): TreeRecord {
   const text = source(hash);
   if (text === undefined) throw new Error(`snapshot tree record ${hash} is missing`);
   const r = parseJson(text, `snapshot tree record ${hash}`);

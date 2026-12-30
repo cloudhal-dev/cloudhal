@@ -106,6 +106,8 @@ export interface GcStateRow {
   readonly buckets_checked: string | null;
   readonly swept_at: string | null;
   readonly report: string | null;
+  /** 1 when an import in pages left rows behind (`import-pages/`). */
+  readonly staged: number;
 }
 
 /** The statement fragment every later sweep statement carries: our lease still holds. */
@@ -129,7 +131,7 @@ export async function pickSite(
   siteId?: string,
 ): Promise<GcStateRow | undefined> {
   const columns =
-    "n.id AS site_id, g.phase, g.cursor, g.buckets_checked, g.swept_at, g.report FROM nodes n LEFT JOIN gc_state g ON g.site_id = n.id";
+    "n.id AS site_id, g.phase, g.cursor, g.buckets_checked, g.swept_at, g.report, EXISTS (SELECT 1 FROM site_imports i WHERE i.site_id = n.id) AS staged FROM nodes n LEFT JOIN gc_state g ON g.site_id = n.id";
   if (siteId)
     return sql.get<GcStateRow & Record<string, unknown>>(
       `SELECT ${columns} WHERE n.id = ? AND n.kind = 'site'`,

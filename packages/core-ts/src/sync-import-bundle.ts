@@ -94,27 +94,51 @@ export function inIdOrder(lists: readonly (readonly TreeRef[])[]): readonly Tree
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-const oddTree = (id: string) =>
-  new Error(`snapshot ${id}: its tree is not the one its nodes build`);
+/** `what` is the snapshot or the record to name. */
+export const oddTree = (what: string) =>
+  new Error(`${what}: its tree is not the one its nodes build`);
 
-const isAscending = (keys: readonly string[]): boolean =>
+export const isAscending = (keys: readonly string[]): boolean =>
   keys.every((key, i) => i === 0 || (keys[i - 1] as string) < key);
 
-function commonPrefix(a: string, b: string): string {
+export function commonPrefix(a: string, b: string): string {
   let n = 0;
   while (n < a.length && a[n] === b[n]) n++;
   return a.slice(0, n);
 }
 
 /** Throws unless `given` are the `entries` of the records they name, in key order. */
-function assertEntries(id: string, given: readonly TreeEntry[], entries: readonly TreeEntry[]) {
+export function assertEntries(
+  what: string,
+  given: readonly TreeEntry[],
+  entries: readonly TreeEntry[],
+) {
   for (const [i, e] of entries.entries()) {
     const g = given[i] as TreeEntry;
     if (g[2] !== e[2] || g[3] !== e[3])
-      throw new Error(`snapshot ${id}: its tree counts other refs or bytes than its records hold`);
-    if (g[0] !== e[0] || g[4] !== e[4]) throw oddTree(id);
+      throw new Error(`${what}: its tree counts other refs or bytes than its records hold`);
+    if (g[0] !== e[0] || g[4] !== e[4]) throw oddTree(what);
   }
-  if (!isAscending(given.map((g) => g[0]))) throw oddTree(id);
+  if (!isAscending(given.map((g) => g[0]))) throw oddTree(what);
+}
+
+/** What the refs of one leaf say of it; `keys` holds the `idKey` of every node id seen. */
+export async function readLeaf(
+  what: string,
+  refs: readonly TreeRef[],
+  keys: Map<string, string>,
+): Promise<Pick<TreePart, "prefix" | "bytes" | "refs">> {
+  if (refs.length === 0 || refs.length > BUCKET_MAX_REFS) throw oddTree(what);
+  if (!isAscending(refs.map((r) => r[0]))) throw oddTree(what);
+  let prefix: string | undefined;
+  let bytes = 0;
+  for (const ref of refs) {
+    const key = keys.get(ref[0]) ?? (await idKey(ref[0]));
+    keys.set(ref[0], key);
+    prefix = prefix === undefined ? key : commonPrefix(prefix, key);
+    bytes += ref[4];
+  }
+  return { prefix: prefix as string, bytes, refs };
 }
 
 /** Reads the `@2` rows of one bundle, each record once. */
@@ -178,7 +202,7 @@ class TreeRows {
   async #partsOf(id: string, manifest: Manifest): Promise<TreePart[]> {
     const parts: TreePart[] = [];
     for (const e of manifest.buckets) parts.push(await this.#part(id, e[1]));
-    assertEntries(id, manifest.buckets, parts.map(topEntry));
+    assertEntries(`snapshot ${id}`, manifest.buckets, parts.map(topEntry));
     return parts;
   }
 
@@ -190,34 +214,20 @@ class TreeRows {
     const text = this.#source(hash);
     if (!record || text === undefined) throw new Error(`snapshot tree record ${hash} is missing`);
     const read = isLeaf(record)
-      ? await this.#leaf(id, record.refs)
+      ? await readLeaf(`snapshot ${id}`, record.refs, this.#keys)
       : await this.#split(id, record.buckets);
     const part: TreePart = { hash, text, ...read };
     this.#parts.set(hash, part);
     return part;
   }
 
-  async #leaf(id: string, refs: readonly TreeRef[]) {
-    if (refs.length === 0 || refs.length > BUCKET_MAX_REFS) throw oddTree(id);
-    if (!isAscending(refs.map((r) => r[0]))) throw oddTree(id);
-    let prefix: string | undefined;
-    let bytes = 0;
-    for (const ref of refs) {
-      const key = this.#keys.get(ref[0]) ?? (await idKey(ref[0]));
-      this.#keys.set(ref[0], key);
-      prefix = prefix === undefined ? key : commonPrefix(prefix, key);
-      bytes += ref[4];
-    }
-    return { prefix: prefix as string, bytes, refs };
-  }
-
   async #split(id: string, buckets: readonly TreeEntry[]) {
     const leaves: TreePart[] = [];
     for (const e of buckets) leaves.push(await this.#part(id, e[1]));
-    assertEntries(id, buckets, leaves.map(leafEntry));
+    assertEntries(`snapshot ${id}`, buckets, leaves.map(leafEntry));
     const refs = inIdOrder(leaves.map((l) => l.refs));
     const prefix = leaves.map((l) => l.prefix).reduce(commonPrefix, leaves[0]?.prefix ?? "");
-    if (refs.length <= BUCKET_MAX_REFS) throw oddTree(id);
+    if (refs.length <= BUCKET_MAX_REFS) throw oddTree(`snapshot ${id}`);
     return { prefix, bytes: leaves.reduce((n, l) => n + l.bytes, 0), refs, leaves };
   }
 }
