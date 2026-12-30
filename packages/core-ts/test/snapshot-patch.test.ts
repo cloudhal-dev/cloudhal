@@ -74,12 +74,15 @@ describe("patchTree", () => {
     return { manifest, leaves, leafHashes };
   };
 
-  it("is the tree all the refs build, whatever changes, with split buckets", async () => {
+  // One test a seed: all twelve in one test ran past the 30 s limit on a slow CI runner (#975).
+  describe("is the tree all the refs build, whatever changes, with split buckets", () => {
     const maxRefs = 6;
+    const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
+    const ran = new Set<number>();
     let splits = 0;
     let joins = 0;
     let emptied = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    it.each(SEEDS)("seed %i", async (seed) => {
       const rand = prng(seed);
       const refs = new Map<string, TreeRef>();
       const records = new Map<string, TreeRecord>();
@@ -119,8 +122,13 @@ describe("patchTree", () => {
         for (const w of whole.writes) expect(records.get(w.hash)).toEqual(JSON.parse(w.body));
         tree = next;
       }
-    }
-    expect(Math.min(splits, joins, emptied)).toBeGreaterThan(20);
+      ran.add(seed);
+    });
+
+    it("splits, joins and empties buckets on the way", ({ skip }) => {
+      if (ran.size < SEEDS.length) skip("counted over every seed only");
+      expect(Math.min(splits, joins, emptied)).toBeGreaterThan(20);
+    });
   });
 
   it("refuses a bucket it was not given in full", async () => {
