@@ -41,7 +41,7 @@ import {
   type Outcome,
 } from "./server-approvals.ts";
 import { attachSession } from "./session-attach.ts";
-import { runTool, type ToolDefinition, ToolError } from "./tools.ts";
+import { runTool, type ToolDefinition, ToolError, toToolError } from "./tools.ts";
 
 export const SKILL_META_KEY = "cloudhal.skill";
 
@@ -241,8 +241,27 @@ function clientName(rt: CallRuntime): string | undefined {
   }
 }
 
-/** The `registerTool` callback for `def`. */
+/**
+ * The `registerTool` callback for `def`. An overload met outside the tool itself (the policy's or
+ * an approval's reads) is named like one met inside (#984).
+ */
 export async function handleToolCall(
+  rt: CallRuntime,
+  def: ToolDefinition,
+  rawArgs: unknown,
+  ctx: ServerContext,
+): Promise<CallToolResult | InputRequiredResult> {
+  try {
+    return await callTool(rt, def, rawArgs, ctx);
+  } catch (raw) {
+    const e = toToolError(raw);
+    if (e instanceof ToolError && e.code === "overloaded")
+      return errorResult(`${e.code}: ${e.message}`);
+    throw raw;
+  }
+}
+
+async function callTool(
   rt: CallRuntime,
   def: ToolDefinition,
   rawArgs: unknown,

@@ -17,6 +17,8 @@
  *   per person); audited as `build_chat` without the brief.
  */
 
+import type { Actor } from "@cloudhal/core-contracts";
+import { type SiteGraphStore, snapshotOrPending } from "@cloudhal/core-ts";
 import { effectiveDesign } from "@cloudhal/core-ts/design";
 import { catalogOfSite, siteCatalogOf } from "@cloudhal/core-ts/surfaces";
 import { previewDoc, type RenderDeps } from "@cloudhal/mcp-server/tools";
@@ -83,6 +85,10 @@ function aiFailure(e: unknown): never {
   const err = AiError.from(e);
   throw apiError(STATUS[err.code], err.code, err.message);
 }
+
+/** A build turn's one snapshot. Its steps are stored by now: a refused one fails no turn (#984). */
+const turnSnapshot = (graph: SiteGraphStore, siteId: string, actor: Actor) => (label: string) =>
+  snapshotOrPending(() => graph.recordOwn(siteId, { actor, reason: "manual", label }));
 
 function settingsError(e: unknown): never {
   if (e instanceof AiSettingsError)
@@ -374,7 +380,7 @@ export function aiRoutes(deps: AiDeps | undefined): Hono<Env> {
                 return page;
               },
               write: (page) => savePage(c, page, writer),
-              snapshot: (label) => graph.recordOwn(siteId, { actor, reason: "manual", label }),
+              snapshot: turnSnapshot(graph, siteId, actor),
               emit,
             });
           } finally {

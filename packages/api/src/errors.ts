@@ -10,8 +10,11 @@ import {
   InvariantError,
   isGcGuardError,
   NotFoundError,
+  OVERLOAD_MESSAGE,
+  OVERLOAD_WAIT_SECONDS,
   UniqueConstraintError,
 } from "@cloudhal/core-ts";
+import { isD1Overloaded } from "@cloudhal/storage";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { AuthError } from "./auth.ts";
@@ -243,6 +246,7 @@ export function errorHandler(thrown: Error, c: Context): Response {
             : 400,
     );
   console.error(err);
+  if (isD1Overloaded(err)) return overloaded().getResponse();
   return c.json<ApiErrorBody>({ error: "internal", message: "internal error" }, 500);
 }
 
@@ -275,6 +279,17 @@ function analyticsError(err: AnalyticsError, c: Context): Response {
         503,
       );
   }
+}
+
+/** 503 `overloaded` with `Retry-After`: D1 refused the request (#984). */
+export function overloaded(): HTTPException {
+  const body: ApiErrorBody = {
+    error: "overloaded",
+    message: OVERLOAD_MESSAGE,
+    details: { retryable: true, retryAfterSeconds: OVERLOAD_WAIT_SECONDS },
+  };
+  const headers = { "retry-after": String(OVERLOAD_WAIT_SECONDS) };
+  return new HTTPException(503, { res: Response.json(body, { status: 503, headers }) });
 }
 
 export function notFound(message: string): HTTPException {

@@ -37,6 +37,28 @@ export function isTransientD1Error(error: unknown): boolean {
   return false;
 }
 
+/** What D1 says when it refuses work because it has too much of it (#984). */
+const OVERLOADED = [
+  "d1 db is overloaded",
+  "requests queued for too long",
+  "too many requests queued",
+];
+
+/**
+ * Whether `error` (or its cause) is D1 refusing work because it is overloaded. Never retried here:
+ * more load is what it refuses. D1 does not say whether a refused write was applied.
+ */
+export function isD1Overloaded(error: unknown): boolean {
+  for (let e: unknown = error, depth = 0; e && depth < 4; depth++) {
+    const err = e as { message?: unknown; overloaded?: unknown; cause?: unknown };
+    if (err.overloaded === true) return true;
+    const message = typeof err.message === "string" ? err.message.toLowerCase() : "";
+    if (OVERLOADED.some((t) => message.includes(t))) return true;
+    e = err.cause;
+  }
+  return false;
+}
+
 /**
  * A statement that only reads: it starts with `SELECT`, or with `WITH` and changes nothing.
  * `RETURNING` is a write's clause, so it never counts as a read.

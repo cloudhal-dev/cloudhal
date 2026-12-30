@@ -108,7 +108,7 @@ import { ownRefusal } from "./live-room-own.ts";
 import { RoomPages } from "./live-room-pages.ts";
 import { type PatchHost, RoomPatches } from "./live-room-patches.ts";
 import { refused, tellRefused } from "./live-room-refusals.ts";
-import { OPENING, SegmentSnapshots } from "./live-room-segment.ts";
+import { SegmentSnapshots } from "./live-room-segment.ts";
 import { roomTool } from "./live-room-tools.ts";
 import { RoomWaiters } from "./live-room-waiters.ts";
 import type {
@@ -740,10 +740,6 @@ export class RoomWrites {
     const ops = this.#log.pending();
     const last = ops.at(-1);
     if (!held || !last) return;
-    // A segment a person's field set or patch opened has no snapshot yet: the store still holds
-    // its start.
-    if (this.#snapshots.id === undefined && ops.some((op) => op.writer.actor.kind === "human"))
-      await this.#segmentSnapshot(this.#o.siteId, OPENING);
     const written = this.#fields?.writing() ?? [];
     this.#checkpointing = last.seq;
     if (this.#o.durability === "log") {
@@ -751,6 +747,10 @@ export class RoomWrites {
       this.#o.storage.save([], this.#meta());
     }
     try {
+      // A segment a person's field set or patch opened has no snapshot yet: the store still holds
+      // its start.
+      if (this.#snapshots.id === undefined && ops.some((op) => op.writer.actor.kind === "human"))
+        await this.#snapshots.openPeoples(this.#o.siteId);
       const at = { store: this.#plain, held, ops, body: this.body, target: this.#o };
       const saved = await storeCheckpoint(at);
       this.#checkpointing = undefined;

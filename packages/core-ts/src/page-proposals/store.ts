@@ -13,6 +13,7 @@ import type { SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { NotFoundError } from "../errors.ts";
 import { ID_PREFIX } from "../ids.ts";
 import { shapeOf } from "../live/page-shape.ts";
+import { type PendingSnapshot, snapshotOrPending } from "../overload.ts";
 import { openRowsOfRuns, type ProposalListQuery, runIdsOf } from "../proposal-runs.ts";
 import { ProposalError } from "../proposals.ts";
 import type { NodeWriteOptions, SnapshotInput } from "../store/types.ts";
@@ -59,7 +60,8 @@ export interface PageProposalPreview {
 export interface PageAcceptResult {
   proposal: PageProposal;
   page: Page;
-  snapshot: SnapshotV1;
+  /** Pending when an overloaded D1 refused it: the decision and the page are stored (#984). */
+  snapshot: SnapshotV1 | PendingSnapshot;
 }
 
 /** Options of `accept`: the caller's Form scope (`withoutFormWrites`' `forms: "keep"`). */
@@ -225,12 +227,14 @@ export class PageProposals {
       throw await this.#decidedMeanwhile(id, e);
     }
     const { decided, page } = written;
-    const snapshot = await this.#graph.createSnapshot(p.siteId, {
-      actor: by,
-      reason: "agentMutation",
-      label: `Page proposal from ${p.actor.name ?? p.actor.id}, ${decided.status}`.slice(0, 200),
-      metadata: { "cloudhal.pageProposal": p.id },
-    });
+    const snapshot = await snapshotOrPending(() =>
+      this.#graph.createSnapshot(p.siteId, {
+        actor: by,
+        reason: "agentMutation",
+        label: `Page proposal from ${p.actor.name ?? p.actor.id}, ${decided.status}`.slice(0, 200),
+        metadata: { "cloudhal.pageProposal": p.id },
+      }),
+    );
     return { proposal: decided, page, snapshot };
   }
 

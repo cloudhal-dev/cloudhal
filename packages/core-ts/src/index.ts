@@ -158,6 +158,7 @@ export * from "./node-bodies.ts";
 export * from "./node-history.ts";
 export { markWholeSites, WHOLE_SITE_HOLD_MS } from "./node-marks.ts";
 export * from "./node-revert.ts";
+export * from "./overload.ts";
 export * from "./packs.ts";
 export * from "./packs-bodies.ts";
 export * from "./packs-index.ts";

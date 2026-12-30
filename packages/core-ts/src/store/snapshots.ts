@@ -24,7 +24,7 @@
  * is in doubt. What it writes is the same either way.
  */
 import { assertValid, type NodeRef, type SnapshotV1 } from "@cloudhal/core-contracts";
-import type { SqlDriver } from "@cloudhal/storage";
+import { isD1Overloaded, type SqlDriver } from "@cloudhal/storage";
 import {
   assetBlobSha,
   type BucketBlobs,
@@ -158,6 +158,12 @@ const bodyFrom =
     return body;
   };
 
+/** Not the recorder this time; an overload is thrown on, because asking again adds to it. */
+const unlessOverloaded = (error: unknown): false => {
+  if (isD1Overloaded(error)) throw error;
+  return false;
+};
+
 export class SnapshotEngine {
   readonly #ctx: StoreContext;
 
@@ -236,8 +242,9 @@ export class SnapshotEngine {
       if (late) return this.#asWritten(late);
       if (after.holder) return this.#merged(after.holder);
       if (contention.spent) return undefined;
-      // A lost write of the row is no reason to fail the snapshot: it is asked for again.
-      if (after.free && (await takeRecorder(sql, siteId, name).catch(() => false))) {
+      // A lost write of the row is no reason to fail the snapshot: it is asked for again. One an
+      // overloaded D1 refused is (#984).
+      if (after.free && (await takeRecorder(sql, siteId, name).catch(unlessOverloaded))) {
         op.recorder = name;
         return undefined;
       }
