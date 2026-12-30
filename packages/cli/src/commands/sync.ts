@@ -44,8 +44,8 @@ export interface SyncOptions {
   readonly fetch?: typeof fetch;
 }
 
-/** The deployment's admin Worker and its operator token (from `cloudhal deploy`'s state). */
-export async function deployment(options: SyncOptions) {
+/** Where `cloudhal deploy` keeps its state here, and the admin Worker's address in it, if any. */
+export async function deployedHere(options: SyncOptions) {
   const cfg = await readProjectConfig(options.projectDir);
   const dir = path.join(options.projectDir, cfg.dataDir, "deploy");
   let adminUrl = options.adminUrl;
@@ -58,6 +58,12 @@ export async function deployment(options: SyncOptions) {
       // not deployed
     }
   }
+  return { cfg, dir, adminUrl };
+}
+
+/** The deployment's admin Worker and its operator token (from `cloudhal deploy`'s state). */
+export async function deployment(options: SyncOptions) {
+  const { cfg, dir, adminUrl } = await deployedHere(options);
   if (!adminUrl)
     throw new Error("no deployment found: run `cloudhal deploy` first (or pass --admin-url)");
   const secrets = JSON.parse(await readFile(path.join(dir, "secrets.json"), "utf8")) as {

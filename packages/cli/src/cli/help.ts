@@ -112,7 +112,13 @@ const CLOUDFLARE = `  cloudhal deploy [--name <base>] [--dry-run] [--jurisdictio
   cloudhal push [--replace] [--cancel-schedules] [--admin-url <url>]
                                                           local site → deployment (refused while releases are
                                                           open unless --cancel-schedules cancels them)
-  cloudhal pull [--replace] [--admin-url <url>]           deployment → local site
+  cloudhal pull [--replace] [--approve] [--admin-url <url>]
+                                                          deployment → local site; without a deployment
+                                                          token that works (a site Workers Builds deploys)
+                                                          the site's Owner approves the copy in Studio, in
+                                                          a browser on this computer (RFC-0064); --approve
+                                                          always asks. The address is --admin-url, else the
+                                                          last deploy's, else domains.studio
 `;
 
 /** export, import, owner, site, migrate, fields, blocks: content and sites. */

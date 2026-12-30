@@ -33,10 +33,26 @@ Workers Builds sets `WORKERS_CI=1`. Every build starts from a fresh clone, with 
 
 - **Existing deployments are not checked before new code goes out.** Workers Builds has no record of the previous deploy, so the schedules downgrade check (RFC-0008) and the cache purge after analytics or comments are switched on or off do not run. Cached pages pick up such a switch as they expire.
 - **The scheduler starts on cron in every build.** If the account has no free cron slot, the build falls back to the Durable Object alarm each time (one extra admin upload). The Workers plan is `free` unless `cloudhal.json` sets `schedules.plan`.
-- **Deploy through Git, work through Studio.** A clone of your copy has no `.cloudhal/` folder and no deployment token, because every build replaces the token. So a local `cloudhal deploy` stops with "site … not found in the local store", before it touches any secret, and `cloudhal push`, `pull` and `owner transfer` have no token to use. If you deployed from your machine before you moved to Workers Builds, the token in that `.cloudhal/` folder is old, and those commands fail with `401`. Edit content in Studio, connect agents with keys created in Studio (remote MCP), and deploy code changes by pushing to the default branch.
+- **Deploy through Git, work through Studio.** A clone of your copy has no `.cloudhal/` folder and no deployment token, because every build replaces the token. So a local `cloudhal deploy` stops with "site … not found in the local store", before it touches any secret, and `cloudhal push` and `owner transfer` have no token to use. `cloudhal pull` asks the Owner instead ([below](#copying-the-site-to-your-computer)). If you deployed from your machine before you moved to Workers Builds, the token in that `.cloudhal/` folder is old, and those commands fail with `401`. Edit content in Studio, connect agents with keys created in Studio (remote MCP), and deploy code changes by pushing to the default branch.
 - **Custom domains** need zone permissions the default Workers Builds token lacks. Set them with `cloudhal domain set` and give the build token *Zone › Workers Routes* and *DNS* edit permissions on that zone, or add the domain in the dashboard.
 - **Preview branches**: Workers Builds runs `wrangler versions upload` for non-default branches, which uploads only the site Worker. Keep deploying from the default branch.
 - **`--jurisdiction eu`** has no effect: the button creates the database before `cloudhal deploy` runs.
+
+## Copying the site to your computer
+
+You need this to work on the theme with the real content, or to keep a copy. In a clone of your repository, on a computer where you can open Studio in a browser:
+
+```bash
+npx cloudhal pull --admin-url https://<your Studio address>
+```
+
+1. The command opens Studio and also prints the address. Sign in as the Owner. If your last sign-in is older than 15 minutes, Studio asks for it again.
+2. Studio shows what the copy holds: every page and entry with its drafts, the whole edit history with the names of the people in it, and media files. It holds no accounts, keys, secrets, reader comments or analytics.
+3. Choose **Approve**. The browser hands the command a one-use code, and the command reads the site. Its access is to this one site, reads only, and ends with the copy, or after an hour. **Stop** in Site settings ends it at once.
+
+You can leave `--admin-url` out when `cloudhal.json` has `domains.studio`. The deployment needs Cloudhal 0.21.0 or later. The browser must be on the same computer as the command, so over SSH it does not work. With an old token in `.cloudhal/`, `cloudhal pull` asks by itself once the deployment refuses that token; `--approve` asks in any case.
+
+The copy goes one way. `cloudhal push` still needs the deployment token, and code changes still go out by pushing to the default branch.
 
 ## Making your own template
 

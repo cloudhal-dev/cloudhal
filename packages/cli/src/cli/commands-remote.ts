@@ -5,7 +5,7 @@ import { transferOwner } from "../commands/owner.ts";
 import { pullSite } from "../commands/pull.ts";
 import { pushSite } from "../commands/sync.ts";
 import { askJurisdiction, askYesNo } from "./prompts.ts";
-import type { CliCommand, CliValues } from "./types.ts";
+import { abortOnSignal, type CliCommand, type CliValues } from "./types.ts";
 
 /** `cloudhal deploy`, `domain`, `push`, `pull`, `owner`: the site on Cloudflare. */
 
@@ -144,20 +144,44 @@ const domainCommand: CliCommand = async (rest, values, { projectDir }) => {
   return 0;
 };
 
-/** `cloudhal push` and `cloudhal pull` take the same flags. */
-function syncCommand(run: typeof pushSite | typeof pullSite): CliCommand {
-  return async (_rest, values, { projectDir }) => {
-    const opts = {
-      projectDir,
-      ...(values.replace ? { replace: true } : {}),
-      ...(values["cancel-schedules"] ? { cancelSchedules: true } : {}),
-      ...(values["admin-url"] ? { adminUrl: values["admin-url"] } : {}),
-      log: (l: string) => console.log(l),
-    };
-    await run(opts);
+/** What `cloudhal push` and `cloudhal pull` both take. */
+const syncOptions = (values: CliValues, projectDir: string) => ({
+  projectDir,
+  ...(values.replace ? { replace: true } : {}),
+  ...(values["admin-url"] ? { adminUrl: values["admin-url"] } : {}),
+  log: (l: string) => console.log(l),
+});
+
+const pushCommand: CliCommand = async (_rest, values, { projectDir }) => {
+  const cancel = values["cancel-schedules"] ? { cancelSchedules: true } : {};
+  await pushSite({ ...syncOptions(values, projectDir), ...cancel });
+  return 0;
+};
+
+/**
+ * RFC-0064: a person at a terminal is asked when the deployment token is missing or refused. A
+ * script or CI is not, unless it says `--approve`: nobody would answer.
+ */
+const pullCommand: CliCommand = async (_rest, values, { projectDir }) => {
+  const person = process.stdin.isTTY && process.stdout.isTTY && !process.env.CI;
+  const approve = values.approve ? "always" : person ? "needed" : undefined;
+  const options = syncOptions(values, projectDir);
+  if (!approve) {
+    await pullSite(options);
     return 0;
-  };
-}
+  }
+  const stop = abortOnSignal();
+  try {
+    await pullSite({ ...options, approve, signal: stop.signal });
+    return 0;
+  } catch (e) {
+    if (!stop.signal.aborted) throw e;
+    console.error((e as Error).message);
+    return stop.exitCode();
+  } finally {
+    stop.dispose();
+  }
+};
 
 const ownerCommand: CliCommand = async (rest, values, { projectDir }) => {
   const [action] = rest;
@@ -175,7 +199,7 @@ const ownerCommand: CliCommand = async (rest, values, { projectDir }) => {
 export const REMOTE_COMMANDS = {
   deploy: deployCommand,
   domain: domainCommand,
-  push: syncCommand(pushSite),
-  pull: syncCommand(pullSite),
+  push: pushCommand,
+  pull: pullCommand,
   owner: ownerCommand,
 } satisfies Record<string, CliCommand>;

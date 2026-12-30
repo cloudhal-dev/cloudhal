@@ -2,9 +2,13 @@
  * `cloudhal pull`: the deployment's site into the local project. In pages when the deployment
  * lists them (RFC-0063 §2, #979), so its size does not matter; in one bundle from an older one.
  *
+ * It reads with the deployment token, or, where nobody holds one (Workers Builds), with a token the
+ * Owner approves in Studio (RFC-0064, `pull-approval.ts`).
+ *
  * Either way everything lands in one import at the end. A pull that stops before it leaves the
  * local site as it was, and the next one does not download again what is stored by then.
  */
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   type BundleMedia,
@@ -18,8 +22,22 @@ import {
 } from "@cloudhal/core-ts";
 import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { CLI_ACTOR } from "../cli-actor.ts";
+import type { ProjectConfig } from "../config.ts";
+import { type ApprovalOptions, askOwner } from "./pull-approval.ts";
 import { httpPages } from "./pull-pages.ts";
-import { brief, deployment, type SyncFeatures, type SyncOptions, syncFeatures } from "./sync.ts";
+import { brief, deployedHere, type SyncFeatures, type SyncOptions, syncFeatures } from "./sync.ts";
+
+export interface PullOptions extends SyncOptions {
+  /**
+   * RFC-0064: whether the Owner may be asked for an approval. `needed`: without a deployment token
+   * that works (a person at a terminal); `always`: `--approve`; left out: never.
+   */
+  readonly approve?: "needed" | "always";
+  /** Ctrl-C while an approval is asked for or used: the token is ended before the command stops. */
+  readonly signal?: AbortSignal;
+  /** Injected in tests. */
+  readonly approval?: Pick<ApprovalOptions, "open" | "timeoutMs">;
+}
 
 interface Source {
   readonly siteId: string;
@@ -58,6 +76,7 @@ function bundleFailed(status: number, body: string): Error {
     return new Error(
       "pull failed: this site has to be read in pages, and the deployment did not answer whether it can. Run `cloudhal pull` again.",
     );
+  if (status === 401) return new Error(`${said}\n${ASK}`);
   return new Error(status >= 500 ? `${said}\n${UPDATE}` : said);
 }
 
@@ -78,17 +97,81 @@ async function readBundle(from: Source, format: SyncFeatures["format"]): Promise
   }
 }
 
-export async function pullSite(options: SyncOptions): Promise<{ message: string }> {
+const ASK =
+  "Without the deployment token, the site's Owner can approve the copy in Studio: run `cloudhal pull --approve` in a terminal.";
+
+/** The deployment token this project holds, if any. */
+async function heldToken(dir: string): Promise<string | undefined> {
+  let text: string;
+  try {
+    text = await readFile(path.join(dir, "secrets.json"), "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw e;
+  }
+  return (JSON.parse(text) as { CLOUDHAL_DEPLOY_TOKEN?: string }).CLOUDHAL_DEPLOY_TOKEN;
+}
+
+/** The site on the deployment, and how it gives it out: with the token here, or the Owner's word. */
+export async function pullSite(options: PullOptions): Promise<{ message: string }> {
   const log = options.log ?? (() => {});
-  const { cfg, adminUrl, token, fetch: f } = await deployment(options);
-  const { siteId } = cfg;
-  const from: Source = {
-    siteId,
-    url: new URL(`/api/admin/sites/${siteId}/`, adminUrl),
+  const f = options.fetch ?? fetch;
+  const { cfg, dir, adminUrl: known } = await deployedHere(options);
+  // A fresh clone has no deploy state, but it may name Studio's domain.
+  const adminUrl = known ?? (cfg.domains?.studio && `https://${cfg.domains.studio}`);
+  if (!adminUrl)
+    throw new Error(
+      "no deployment found: pass Studio's address with --admin-url (or run `cloudhal deploy` first)",
+    );
+  const source = (token: string, using: typeof fetch): Source => ({
+    siteId: cfg.siteId,
+    url: new URL(`/api/admin/sites/${cfg.siteId}/`, adminUrl),
     auth: { authorization: `Bearer ${token}` },
-    fetch: f,
-  };
-  const { format, pages } = await syncFeatures(f, from.url, from.auth);
+    fetch: using,
+  });
+  const token = options.approve === "always" ? undefined : await heldToken(dir);
+  if (token) {
+    const from = source(token, f);
+    const features = await syncFeatures(f, from.url, from.auth);
+    if (features.failed !== REFUSED || !options.approve)
+      return copy(options, { cfg, from, features });
+    log("The deployment refuses the deployment token here.");
+  } else {
+    if (!options.approve) throw new Error(`no deployment token in ${dir}/secrets.json. ${ASK}`);
+    if (options.approve === "needed") log("No deployment token here.");
+  }
+  const { signal } = options;
+  const approval = await askOwner({
+    ...{ adminUrl, siteId: cfg.siteId, fetch: f, log, signal },
+    ...options.approval,
+  });
+  try {
+    const from = source(approval.token, (input, init) =>
+      f(input, { ...init, ...(signal ? { signal } : {}) }),
+    );
+    const features = await syncFeatures(from.fetch, from.url, from.auth);
+    // An approval reads pages only, and every deployment that takes approvals has them.
+    if (!features.pages)
+      throw new Error(
+        `asking the deployment how it gives a site out failed ${features.failed ?? ""}. The local site is unchanged; run the command again.`,
+      );
+    return await copy(options, { cfg, from, features });
+  } finally {
+    await approval.end();
+  }
+}
+
+/** `syncFeatures`' word for a token the deployment does not take. */
+const REFUSED = "(401)";
+
+async function copy(
+  options: PullOptions,
+  what: { cfg: ProjectConfig; from: Source; features: SyncFeatures },
+): Promise<{ message: string }> {
+  const log = options.log ?? (() => {});
+  const { cfg, from } = what;
+  const { format, pages } = what.features;
+  const { siteId } = cfg;
   // Asked for before the local store opens, so a refusal touches nothing here.
   const bundle = pages ? undefined : await readBundle(from, format);
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir), {
