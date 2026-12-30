@@ -723,6 +723,7 @@ export function releasesSuite(
       expect(plans.some((p) => tagsOf(p).includes(`cloudhal-node-${event.id}`))).toBe(true);
     });
 
+    // 260 terms, one write each, took 29 s on D1 on a slow runner (#995).
     it("Paid: a reference site with more than 250 terms gets tags for a one-entry release", async () => {
       const { hall, event } = await venueSite();
       for (let i = 0; i < 260; i++)
@@ -740,7 +741,7 @@ export function releasesSuite(
       const plans: CachePurgePlan[] = [];
       await tick(T, { purge: capture(plans), budget: TICK_BUDGETS.paid });
       expect(tagsOf(plans[0])).toContain(`cloudhal-node-${event.id}`);
-    });
+    }, 120_000);
 
     it("two ticks of one invocation share the allowance, charged by actual calls", async () => {
       const { hall } = await venueSite();

@@ -133,37 +133,38 @@ function racesSuite(label: string, factory: StoreFactory): void {
 
     // ── someone edits the site ──
 
-    it("an edit of a node the push changes, a delete of it, a taken path: refused, the edit stays", async () => {
-      const cases: [string, (siteId: string) => Promise<string>][] = [
-        [
-          "edit",
-          async (siteId) => {
-            const page = await pageAt(to, siteId, "/about");
-            return (await to.store.updatePage({ ...page, title: "Edited there" })).id;
-          },
-        ],
-        [
-          "delete",
-          async (siteId) => {
-            const entry = await entryAt(to, siteId, "panel");
-            await to.store.deleteContentEntry(entry);
-            return entry.id;
-          },
-        ],
-        [
-          "an edit of what the push deletes",
-          async (siteId) => {
-            const entry = await entryAt(to, siteId, "talk");
-            return (await to.store.updateContentEntry({ ...entry, title: "Kept" })).id;
-          },
-        ],
-        [
-          "a taken path",
-          async (siteId) =>
-            (await to.store.createRedirect(redirect(siteId, "/fresh", "/elsewhere"))).id,
-        ],
-      ];
-      for (const [name, edit] of cases)
+    // One test per case: each is three pushes, and all of them in one took 36 s on a slow runner (#995).
+    const refused: [string, (siteId: string) => Promise<string>][] = [
+      [
+        "an edit of a node the push changes",
+        async (siteId) => {
+          const page = await pageAt(to, siteId, "/about");
+          return (await to.store.updatePage({ ...page, title: "Edited there" })).id;
+        },
+      ],
+      [
+        "a delete of a node the push changes",
+        async (siteId) => {
+          const entry = await entryAt(to, siteId, "panel");
+          await to.store.deleteContentEntry(entry);
+          return entry.id;
+        },
+      ],
+      [
+        "an edit of what the push deletes",
+        async (siteId) => {
+          const entry = await entryAt(to, siteId, "talk");
+          return (await to.store.updateContentEntry({ ...entry, title: "Kept" })).id;
+        },
+      ],
+      [
+        "a taken path",
+        async (siteId) =>
+          (await to.store.createRedirect(redirect(siteId, "/fresh", "/elsewhere"))).id,
+      ],
+    ];
+    for (const [name, edit] of refused)
+      it(`${name}: refused, the edit stays`, async () => {
         for (const when of ["nodes", "commit", "batch"] as const) {
           const { siteId } = await fresh();
           let id = "";
@@ -176,16 +177,16 @@ function racesSuite(label: string, factory: StoreFactory): void {
             }, when),
           );
           const error = await run.catch((e: unknown) => e);
-          expect(error, `${name}, ${when}`).toMatchObject({
+          expect(error, when).toMatchObject({
             code: "site_changed",
             details: { nodes: [id], total: 1 },
           });
-          expect(await nodesOf(siteId), `${name}, ${when}`).toEqual(expected);
+          expect(await nodesOf(siteId), when).toEqual(expected);
           // Run again, it is planned over that edit, which the person was told of.
           await replace(siteId);
           expect((await pageAt(to, siteId, "/about")).title).toBe("From here");
         }
-    });
+      });
 
     it("an edit of a node the push leaves alone survives beside it", async () => {
       for (const when of ["missing", "commit", "batch"] as const) {
@@ -208,8 +209,8 @@ function racesSuite(label: string, factory: StoreFactory): void {
       }
     });
 
-    it("a publish: the pointer moves with the site, and the push lands by itself", async () => {
-      for (const changesSite of [false, true])
+    for (const changesSite of [false, true])
+      it(`a publish: the pointer moves with the site, and the push lands by itself (it ${changesSite ? "changes" : "leaves"} the site node)`, async () => {
         for (const when of ["nodes", "snapshots", "commit", "batch"] as const) {
           const { siteId, slug, first, about } = await fresh();
           if (changesSite)
@@ -235,7 +236,7 @@ function racesSuite(label: string, factory: StoreFactory): void {
           const hosts = await to.sql.all("SELECT host FROM site_hosts WHERE site_id = ?", [siteId]);
           expect(hosts).toEqual([{ host: site.domains?.[0]?.hostname }]);
         }
-    });
+      });
 
     it("another edit of the site node: refused when the push writes it, kept when it does not", async () => {
       const edit = async (siteId: string) => {
@@ -351,8 +352,8 @@ VALUES ('rel_races0000001', ?, 'scheduled', 'x', '{}', 1, 'x', 'x')`,
 
     // ── two imports ──
 
-    it("a second import stops the first, in pages or as a bundle", async () => {
-      for (const second of ["pages", "bundle"] as const)
+    for (const second of ["pages", "bundle"] as const)
+      it(`a second import stops the first: ${second}`, async () => {
         for (const when of ["missing", "nodes", "snapshots", "commit", "batch"] as const) {
           const { siteId } = await fresh();
           let expected: unknown;
@@ -367,7 +368,7 @@ VALUES ('rel_races0000001', ?, 'scheduled', 'x', '{}', 1, 'x', 'x')`,
           ).rejects.toMatchObject({ code: "import_replaced" });
           expect(await nodesOf(siteId)).toEqual(expected);
         }
-    });
+      });
 
     it("an import that only started stops the first one too, and nothing of it is left", async () => {
       const { siteId } = await world();
@@ -438,8 +439,8 @@ VALUES ('rel_races0000001', ?, 'scheduled', 'x', '{}', 1, 'x', 'x')`,
       expect(await of(siteId)).toEqual({ n: 0 });
     });
 
-    it("the hour lapses: with a sweep or without, the push starts again and lands whole", async () => {
-      for (const swept of [true, false])
+    for (const swept of [true, false])
+      it(`the hour lapses, ${swept ? "with" : "without"} a sweep: the push starts again and lands whole`, async () => {
         for (const when of ["objects", "nodes", "snapshots", "commit", "batch"] as const) {
           const { siteId, second } = await fresh();
           const starts: string[] = [];
@@ -462,7 +463,7 @@ VALUES ('rel_races0000001', ?, 'scheduled', 'x', '{}', 1, 'x', 'x')`,
             expect(await readNodeBody(to.blobs, siteId, n.hash)).not.toBeNull();
           expect((await pageAt(to, siteId, "/about")).title).toBe("From here");
         }
-    });
+      });
 
     it("the hold lost between the commit's look and its batch: nothing is written", async () => {
       const holders = [
