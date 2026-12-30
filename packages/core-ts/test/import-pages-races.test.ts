@@ -420,6 +420,22 @@ VALUES ('rel_races0000001', ?, 'scheduled', 'x', '{}', 1, 'x', 'x')`,
         expect(await readNodeBody(to.blobs, siteId, n.hash)).not.toBeNull();
     });
 
+    it("a first push that was abandoned goes with the next import of any site", async () => {
+      const { siteId } = await richSite(from.store, "abandoned");
+      await expect(push(from, to, siteId, stopAt("commit"))).rejects.toBeInstanceOf(Stopped);
+      const of = async (id: string) =>
+        to.sql.get("SELECT count(*) AS n FROM site_import_nodes WHERE site_id = ?", [id]);
+      const all = await of(siteId);
+      expect(all).not.toEqual({ n: 0 });
+      const { siteId: other } = await richSite(from.store, "other");
+      await push(from, to, other);
+      // Still within its hour, it could go on.
+      expect(await of(siteId)).toEqual(all);
+      later(61 * MINUTE);
+      await push(from, to, other);
+      expect(await of(siteId)).toEqual({ n: 0 });
+    });
+
     it("the hour lapses: with a sweep or without, the push starts again and lands whole", async () => {
       for (const swept of [true, false])
         for (const when of ["objects", "nodes", "snapshots", "commit", "batch"] as const) {

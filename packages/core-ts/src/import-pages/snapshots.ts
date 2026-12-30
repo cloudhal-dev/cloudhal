@@ -18,7 +18,7 @@
 import { assertValid, type Site, type SnapshotV2 } from "@cloudhal/core-contracts";
 import type { SqlStatement } from "@cloudhal/storage";
 import { canonicalJson, sha256Hex } from "../hash.ts";
-import { type Manifest, TREE_FORMAT, topKeyOf } from "../snapshot-tree.ts";
+import { type Manifest, topKeyOf } from "../snapshot-tree.ts";
 import type { SnapshotTreeRow } from "../sync-bundle.ts";
 import { manifestOf } from "../sync-bundle-trees.ts";
 import { assertIdsFree } from "../sync-checks.ts";

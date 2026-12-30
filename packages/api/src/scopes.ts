@@ -71,6 +71,13 @@ export const ROUTE_SCOPES: readonly (readonly [Method, string, RouteRequirement]
   ["GET", "/api/admin/sites/:siteId/export/snapshots", "deploy-token"],
   ["POST", "/api/admin/sites/:siteId/export/objects", "deploy-token"],
   ["GET", "/api/admin/sites/:siteId/export/ledger", "deploy-token"],
+  // RFC-0063 §3 (#986): the site written in pages.
+  ["POST", "/api/admin/sites/:siteId/imports", "deploy-token"],
+  ["POST", "/api/admin/sites/:siteId/imports/:importId/missing", "deploy-token"],
+  ["PUT", "/api/admin/sites/:siteId/imports/:importId/objects", "deploy-token"],
+  ["PUT", "/api/admin/sites/:siteId/imports/:importId/nodes", "deploy-token"],
+  ["PUT", "/api/admin/sites/:siteId/imports/:importId/snapshots", "deploy-token"],
+  ["POST", "/api/admin/sites/:siteId/imports/:importId/commit", "deploy-token"],
   ["PUT", "/api/admin/sites/:siteId/domains", "deploy-token"],
   // RFC-0004 §4.7: media bytes move before a bundle (GET also answers HEAD)
   ["GET", "/api/admin/sites/:siteId/media/:sha256", "deploy-token"],

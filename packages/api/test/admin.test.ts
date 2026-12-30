@@ -346,7 +346,8 @@ describe("admin bundle endpoints", () => {
     const auth = { authorization: `Bearer ${TOKEN}` };
     expect((await appA.request("/api/admin/features")).status).toBe(401);
     const features = await appA.request("/api/admin/features", { headers: auth });
-    const sync = { version: 1, pageBytes: 1_000_000, pageRows: 200 };
+    const imports = { version: 1, nodes: 10_000 };
+    const sync = { version: 1, pageBytes: 1_000_000, pageRows: 200, imports };
     expect(await features.json()).toEqual({
       features: { bundles: ["cloudhal.site-bundle@1", "cloudhal.site-bundle@2"], sync },
     });

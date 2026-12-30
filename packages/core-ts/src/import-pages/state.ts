@@ -21,7 +21,7 @@ import type { SqlDriver, SqlStatement, SqlValue } from "@cloudhal/storage";
 import { GcInProgressError, InvariantError, isGcGuardError } from "../errors.ts";
 import { GC_IMPORT_HOLD_MS, IMPORT_HOLD_PREFIX } from "../gc/import-hold.ts";
 import type { BundlePurge, ProjectRow } from "../sync-bundle.ts";
-import { dropImports } from "./drop.ts";
+import { dropImports, dropLapsedImports } from "./drop.ts";
 import type { ImportMode, ImportResult, ImportStarted } from "./types.ts";
 
 /** What the commit needs beside the staged nodes. */
@@ -272,6 +272,7 @@ SELECT ?, 'body', 'gc:sweep-lease', NULL, ? WHERE EXISTS (
         params: [siteId, at, siteId, at],
       },
       ...dropImports(siteId),
+      ...dropLapsedImports(at),
       {
         sql: "INSERT INTO site_imports (site_id, id, mode, state, plan, created_at) VALUES (?, ?, ?, 'open', ?, ?)",
         params: [siteId, id, o.mode, JSON.stringify(o.plan), at],

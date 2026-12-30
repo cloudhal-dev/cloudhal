@@ -136,7 +136,7 @@ function costSuite(label: string, factory: StoreFactory): void {
       const { missing, objects, ...others } = calls(large) as Record<ImportCall, number>;
       expect(missing).toBe(LIMITS.rows + 7);
       expect(objects).toBe(LIMITS.rows + 5);
-      expect(others).toEqual({ start: 8, nodes: 11, snapshots: 9, commit: 28 });
+      expect(others).toEqual({ start: 11, nodes: 11, snapshots: 9, commit: 28 });
       // With the real limits, where a page of nodes and of snapshots has more statements.
       expect(PAGE_LIMITS.rows * 2 + 100).toBeLessThan(1_000);
       for (const call of ["start", "missing", "objects", "nodes", "snapshots", "commit"] as const)

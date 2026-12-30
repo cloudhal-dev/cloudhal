@@ -5,9 +5,11 @@
  *
  * - `GET  /api/admin/features[?siteId=]` → `{features: {bundles, sync, snapshots?}}`: the site bundle
  *   formats this server reads and writes (RFC-0059 §5.3); `cloudhal push`/`pull` use `@2` only when
- *   it is listed. `sync: {version, pageBytes, pageRows}`: it answers `…/export` (RFC-0063 §2). With `siteId`, `snapshots: "tree/1"` once every snapshot row of that site has a
- *   tree and keeps only its header (no row left to convert, none invalid, none with inline `nodes`;
- *   RFC-0059 §6.3, #685); absent otherwise, and for an unknown site
+ *   it is listed. `sync: {version, pageBytes, pageRows}`: it answers `…/export` (RFC-0063 §2);
+ *   `sync.imports: {version, nodes}`: it takes `…/imports` (§3), of at most `nodes` changed nodes.
+ *   With `siteId`, `snapshots: "tree/1"` once every snapshot row of that site has a tree and keeps
+ *   only its header (no row left to convert, none invalid, none with inline `nodes`; RFC-0059 §6.3,
+ *   #685); absent otherwise, and for an unknown site
  * - `GET  /api/admin/sites/:siteId/bundle[?format=cloudhal.site-bundle@2]` → SiteBundle (export;
  *   `@1` unless `format` asks for another listed one); on Cloudflare 413 `site_too_large` for a site
  *   that cannot fit one request
@@ -16,6 +18,9 @@
  *   {buckets?, bodies?}: the same site in pages (RFC-0063 §2, `cloudhal pull`), see
  *   `admin/export.ts`
  * - `PUT  /api/admin/sites/:siteId/bundle?mode=bootstrap|replace` ← SiteBundle `@1` or `@2` (import)
+ * - `POST /api/admin/sites/:siteId/imports` ← {mode}, then `…/imports/:id/{missing, objects, nodes,
+ *   snapshots}` and `POST …/imports/:id/commit`: the same in pages (RFC-0063 §3, `cloudhal push`),
+ *   see `admin/import.ts`
  * - `PUT  /api/admin/sites/:siteId/domains` ← {primary} — the custom domain `cloudhal deploy` just
  *   routed becomes the site's primary hostname (used for preview links); others stay secondary
  * - `POST /api/admin/owner` ← {email} → {from, to, name, email} — `cloudhal owner transfer`: the
@@ -87,6 +92,7 @@ import { catalogAdminRoutes } from "./admin/catalog.ts";
 import { commentsAdminRoutes } from "./admin/comments.ts";
 import { exportAdminRoutes } from "./admin/export.ts";
 import { gcAdminRoutes } from "./admin/gc.ts";
+import { importAdminRoutes } from "./admin/import.ts";
 import { ownerAdminRoutes } from "./admin/owner.ts";
 import { schedulesAdminRoutes } from "./admin/schedules.ts";
 import { type AdminDeps, OPERATOR_ACTOR, timingSafeEqual } from "./admin/shared.ts";
@@ -127,5 +133,6 @@ export function adminRoutes(deployToken: string, deps: AdminDeps): Hono<Env> {
       )
       .route("/", syncAdminRoutes(deps))
       .route("/", exportAdminRoutes(deps))
+      .route("/", importAdminRoutes(deps))
   );
 }
