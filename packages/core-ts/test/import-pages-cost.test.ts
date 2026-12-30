@@ -7,7 +7,7 @@ import type { Page } from "@cloudhal/core-contracts";
 import { onMiniflare } from "@cloudhal/storage/testing";
 import { afterAll, describe, expect, it } from "vitest";
 import { PAGE_LIMITS, type PageLimits } from "../src/export-pages/index.ts";
-import { type ImportRequests, siteImports } from "../src/import-pages/index.ts";
+import { type ImportRequests, type ObjectsUpload, siteImports } from "../src/import-pages/index.ts";
 import { FIELDS_SUPPORTED } from "../src/references/definitions.ts";
 import { SiteGraphStore } from "../src/store.ts";
 import type { StoragePair } from "../src/sync.ts";
@@ -73,6 +73,9 @@ function measured(to: StoragePair, siteId: string) {
       requests++;
       now = zero();
       const answer = await call(...args);
+      // One call stores one body. How many share a request is chance (they fill it by size, in the
+      // order of their hashes), so only the calls besides them are compared.
+      if (name === "objects") now.calls -= (args[1] as ObjectsUpload).bodies?.length ?? 0;
       const most = max[name] ?? zero();
       max[name] = {
         calls: Math.max(most.calls, now.calls),
@@ -141,11 +144,10 @@ function costSuite(
       const calls = ({ max }: { max: Costs }) =>
         Object.fromEntries(Object.entries(max).map(([call, cost]) => [call, cost.calls]));
       expect(calls(large)).toEqual(calls(small));
-      // One call a body, and the same few besides.
-      const { missing, objects, ...others } = calls(large) as Record<ImportCall, number>;
+      // `missing` looks at each body with one call, and makes the same few besides.
+      const { missing, ...others } = calls(large) as Record<ImportCall, number>;
       expect(missing).toBe(LIMITS.rows + 7);
-      expect(objects).toBe(LIMITS.rows + 5);
-      expect(others).toEqual({ start: 11, nodes: 11, snapshots: 9, commit: 28 });
+      expect(others).toEqual({ start: 11, objects: 6, nodes: 11, snapshots: 9, commit: 28 });
       // With the real limits, where a page of nodes and of snapshots has more statements.
       expect(PAGE_LIMITS.rows * 2 + 100).toBeLessThan(1_000);
       if (sizes !== SIZES) return;
