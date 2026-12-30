@@ -27,7 +27,12 @@ import type {
   Site,
   SnapshotV1,
 } from "@cloudhal/core-contracts";
-import type { AgentUpload, InvariantCode, SiteGraphStore } from "@cloudhal/core-ts";
+import type {
+  AgentUpload,
+  InvariantCode,
+  PendingSnapshot,
+  SiteGraphStore,
+} from "@cloudhal/core-ts";
 import {
   ConflictError,
   FilterError,
@@ -35,6 +40,9 @@ import {
   InvariantError,
   isGcGuardError,
   NotFoundError,
+  OVERLOAD_MESSAGE,
+  OVERLOAD_WAIT_SECONDS,
+  snapshotOrPending,
   UniqueConstraintError,
 } from "@cloudhal/core-ts";
 import type { BodyDiff } from "@cloudhal/core-ts/body-blocks";
@@ -42,6 +50,7 @@ import type { FetchTransport } from "@cloudhal/core-ts/media";
 import type { Catalog, PagePatchResult, PatchOp, PatchOptions } from "@cloudhal/core-ts/surfaces";
 import type { FormSettingsReader } from "@cloudhal/forms";
 import { ScheduleConflictError, ScheduleError } from "@cloudhal/schedules";
+import { isD1Overloaded } from "@cloudhal/storage";
 import { catalogHint } from "./catalog-hints.ts";
 import type { CommentsDeps } from "./comments.ts";
 import { fieldHint } from "./field-hints.ts";
@@ -376,7 +385,9 @@ export type ToolErrorCode =
   | "coordination_off"
   | "run_stopped"
   // B4b: `live.maxAgents` (§6a.7)
-  | "too_many_agents";
+  | "too_many_agents"
+  // #984: D1 refused the call; wait, then read before repeating a write
+  | "overloaded";
 
 /** What an approval request would change (RFC-0014 §5): a body, block by block. */
 export interface ApprovalChanges {
@@ -463,23 +474,29 @@ export async function summaries(
 /**
  * The snapshot that holds an agent's write, summarized for the tool's result: its own, or the one
  * another caller took of the same site meanwhile (RFC-0059 A3; `node_history` names the agent
- * either way). With `metadata` it is always its own.
+ * either way). With `metadata` it is always its own. The write is stored by now, so a snapshot an
+ * overloaded D1 refuses does not fail the tool: the result says so in the snapshot's place (#984).
  */
 export async function autoSnapshot(
   ctx: ToolContext,
   siteId: string,
   tool: string,
   metadata?: Record<string, string>,
-): Promise<SnapshotSummary> {
+): Promise<SnapshotSummary | PendingSnapshot> {
   const input = {
     actor: ctx.principal.actor,
     reason: "agentMutation",
     label: `${tool} by ${ctx.principal.actor.name ?? ctx.principal.actor.id}`,
   } as const;
-  const saved = metadata
-    ? await ctx.store.recordOwn(siteId, { ...input, metadata })
-    : await ctx.store.recordSave(siteId, input);
-  const refs = (await ctx.store.snapshotRefs.summary(saved.id))?.refs;
+  const saved = await snapshotOrPending(() =>
+    metadata
+      ? ctx.store.recordOwn(siteId, { ...input, metadata })
+      : ctx.store.recordSave(siteId, input),
+  );
+  if ("pending" in saved) return saved;
+  // The snapshot is there: an overload now leaves out its tree, no more.
+  const row = await snapshotOrPending(() => ctx.store.snapshotRefs.summary(saved.id));
+  const refs = row && "refs" in row ? row.refs : undefined;
   return refs ? { ...saved, refs } : saved;
 }
 
@@ -615,6 +632,12 @@ export function toToolError(e: unknown): unknown {
       `${e.message} (grammar: clauses joined by "+", e.g. "category:news+tag:[ai,llm]+-tag:sponsored"; "primary:category:x"; "category:x>*" for sub-categories)`,
     );
   }
+  // After the errors above: their messages may quote what a caller wrote.
+  if (isD1Overloaded(e))
+    return new ToolError("overloaded", OVERLOAD_MESSAGE, {
+      retryable: true,
+      retryAfterSeconds: OVERLOAD_WAIT_SECONDS,
+    });
   return e;
 }
 

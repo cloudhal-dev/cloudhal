@@ -17,6 +17,7 @@
  *   per person); audited as `build_chat` without the brief.
  */
 
+import { snapshotOrPending } from "@cloudhal/core-ts";
 import { effectiveDesign } from "@cloudhal/core-ts/design";
 import { catalogOfSite, siteCatalogOf } from "@cloudhal/core-ts/surfaces";
 import { previewDoc, type RenderDeps } from "@cloudhal/mcp-server/tools";
@@ -374,7 +375,11 @@ export function aiRoutes(deps: AiDeps | undefined): Hono<Env> {
                 return page;
               },
               write: (page) => savePage(c, page, writer),
-              snapshot: (label) => graph.recordOwn(siteId, { actor, reason: "manual", label }),
+              // #984: the steps are stored by now, so a refused snapshot does not fail the turn.
+              snapshot: (label) =>
+                snapshotOrPending(() =>
+                  graph.recordOwn(siteId, { actor, reason: "manual", label }),
+                ),
               emit,
             });
           } finally {

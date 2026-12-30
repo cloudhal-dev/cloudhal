@@ -81,7 +81,7 @@ export interface BuildTurnDeps {
   /** Writes the draft (the store's CAS on `rev`); returns what was stored. */
   write(page: Page): Promise<Page>;
   /** One snapshot at the end of a turn that changed something. */
-  snapshot(label: string): Promise<{ id: string } | undefined>;
+  snapshot(label: string): Promise<{ id?: string | undefined } | undefined>;
   readonly build?: BuildObserver | undefined;
   emit(event: BuildTurnEvent): void;
   readonly signal?: AbortSignal | undefined;
@@ -359,7 +359,7 @@ export async function runBuildTurn(brief: string, deps: BuildTurnDeps): Promise<
       rev: state.page.rev,
       steps: state.steps,
       refused: refusedTotal,
-      ...(snap ? { snapshotId: snap.id } : {}),
+      ...(snap?.id ? { snapshotId: snap.id } : {}),
       usage,
     });
   } catch (e) {

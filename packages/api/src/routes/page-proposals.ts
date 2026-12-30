@@ -177,7 +177,8 @@ export const pageProposals: Hono<Env> = new Hono<Env>()
         ...(result.proposal.accepted ?? []),
       ]);
       // RFC-0059 §5.2: the snapshot as the API serves it, a v2 header once it has a tree.
-      const snapshot = (await store.snapshotRefs.served(result.snapshot.id)) ?? result.snapshot;
+      const { id } = result.snapshot;
+      const snapshot = (id && (await store.snapshotRefs.served(id))) || result.snapshot;
       return c.json({ ...result, snapshot });
     } catch (e) {
       proposalError(e);

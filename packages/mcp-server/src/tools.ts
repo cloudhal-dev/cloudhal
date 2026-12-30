@@ -44,6 +44,7 @@ import { stopTools } from "./live-stop.ts";
 import { liveTools } from "./live-tools.ts";
 import { withRoomWrites } from "./live-writes.ts";
 import { menuTools } from "./menu-tools.ts";
+import { recordDone, recordFailed, withPendingSnapshot } from "./overload.ts";
 import { pageRemovalTools, siteAndPageTools } from "./page-tools.ts";
 import { permalinkTools } from "./permalink-tools.ts";
 import { previewDoc } from "./preview-doc.ts";
@@ -153,7 +154,8 @@ export function defineTools(options: FieldTypeOptions = {}): ToolDefinition[] {
     // RFC-0058 §6a.3: at `coordination`, agents' node writes go through the node's live room.
     // RFC-0058 §6 (B4b): every node tool's reply may carry `notices[]`.
     // RFC-0058 §4 (D4): at `bodies`, agents read a body people edit live as its room holds it.
-    const t = withNoticesOutput(withRoomWrites(withLiveReads(tool)));
+    // #984: a write whose snapshot an overloaded D1 refused answers with a pending one.
+    const t = withNoticesOutput(withRoomWrites(withLiveReads(withPendingSnapshot(tool))));
     return {
       ...t,
       inputSchema: relaxImageRefs(hoistDefs(t.inputSchema)),
@@ -370,18 +372,22 @@ export async function runTool(
       (typeof (effect as { releaseId?: unknown } | undefined)?.releaseId === "string"
         ? (effect as { releaseId: string }).releaseId
         : undefined);
-    await deps.audit?.record({
-      ...base,
-      ...(base.node ? {} : resultNode(def.name, result)),
-      ...(effect ? { input: { ...audited, effect } } : {}),
-      ...(releaseId ? { releaseId } : {}),
-      decision: "allow",
-      outcome: "ok",
-      snapshotId,
-      durationMs: Date.now() - started,
-      ...(autoNote ? { reason: autoNote } : {}),
-      ...checked,
-    });
+    await recordDone(
+      deps.audit,
+      { def, result },
+      {
+        ...base,
+        ...(base.node ? {} : resultNode(def.name, result)),
+        ...(effect ? { input: { ...audited, effect } } : {}),
+        ...(releaseId ? { releaseId } : {}),
+        decision: "allow",
+        outcome: "ok",
+        snapshotId,
+        durationMs: Date.now() - started,
+        ...(autoNote ? { reason: autoNote } : {}),
+        ...checked,
+      },
+    );
     if (run) await noteRunCall(ctx, run, def.name, cls, "allowed");
     return {
       decision: { kind: "allow" },
@@ -391,7 +397,7 @@ export async function runTool(
     };
   } catch (raw) {
     const e = toToolError(raw);
-    await deps.audit?.record({
+    await recordFailed(deps.audit, e, {
       ...base,
       decision: "allow",
       outcome: "error",

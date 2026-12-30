@@ -14,7 +14,9 @@ import type {
 import {
   type BlockWriter,
   GOVERNANCE_ENTRY_LIMIT,
+  type PendingSnapshot,
   type SiteGraphStore,
+  snapshotOrPending,
   splitTarget,
 } from "@cloudhal/core-ts";
 import type { Context } from "hono";
@@ -37,25 +39,28 @@ export async function requireSite(c: Context<Env>): Promise<Site> {
 /**
  * The one snapshot of a mutating operation (RFC-0002 §4.2): reason `manual`, labelled
  * `<op> by <actor>`, with the operation id in `cloudhal.op` when the store gave one. Answered as
- * the API serves snapshots (RFC-0059 §5.2): a v2 header once the row has a tree.
+ * the API serves snapshots (RFC-0059 §5.2): a v2 header once the row has a tree. The operation is
+ * stored by now, so a snapshot an overloaded D1 refuses is answered as pending (#984).
  */
 export async function snapshotAfter(
   c: Context<Env>,
   siteId: string,
   op: string,
   opId?: string,
-): Promise<Snapshot> {
+): Promise<Snapshot | PendingSnapshot> {
   const actor = actorOf(c);
   const store = c.get("store");
-  const { id } = await store.recordOwn(siteId, {
-    actor,
-    reason: "manual",
-    label: `${op} by ${actor.name ?? actor.id}`.slice(0, 200),
-    ...(opId ? { metadata: { "cloudhal.op": opId } } : {}),
+  return snapshotOrPending(async () => {
+    const { id } = await store.recordOwn(siteId, {
+      actor,
+      reason: "manual",
+      label: `${op} by ${actor.name ?? actor.id}`.slice(0, 200),
+      ...(opId ? { metadata: { "cloudhal.op": opId } } : {}),
+    });
+    const served = await store.snapshotRefs.served(id);
+    if (!served) throw notFound("snapshot not found"); // its site was deleted meanwhile
+    return served;
   });
-  const served = await store.snapshotRefs.served(id);
-  if (!served) throw notFound("snapshot not found"); // its site was deleted meanwhile
-  return served;
 }
 
 /** An entry as a preview lists it. */
