@@ -168,7 +168,10 @@ const createPageTool: ToolDefinition = {
         { writer: mcpWriter(ctx), ...report.options },
       );
       const snapshot = await autoSnapshot(ctx, site.id, "create_page");
-      const hint = await menuHint(ctx, site.id, { kind: "page", id: result.page.id });
+      // An overloaded database gets no more questions (#984).
+      const hint = snapshot.id
+        ? await menuHint(ctx, site.id, { kind: "page", id: result.page.id })
+        : undefined;
       return {
         ...result,
         snapshot,

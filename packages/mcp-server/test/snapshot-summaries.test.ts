@@ -112,7 +112,9 @@ describe("snapshot summaries in tool results (#645)", () => {
     for (const tool of tools) {
       const props = (tool.outputSchema.properties ?? {}) as Record<string, JsonSchema>;
       const items = (props.snapshots?.items ?? undefined) as JsonSchema | undefined;
-      for (const snap of [props.snapshot, items])
+      // A write's snapshot is its summary or a pending one (#984).
+      const either = (props.snapshot?.anyOf ?? [props.snapshot]) as (JsonSchema | undefined)[];
+      for (const snap of [...either, items])
         if (snap && "nodes" in ((snap.properties ?? {}) as object)) full.push(tool.name);
     }
     expect(full).toEqual([]);
