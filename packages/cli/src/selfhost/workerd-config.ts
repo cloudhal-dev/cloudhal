@@ -159,6 +159,8 @@ export function workerdConfig(input: ConfigInput): string {
       ...(s.baseUrl ? [text("CLOUDHAL_BASE_URL", s.baseUrl)] : []),
       // RFC-0060 §6: the Host header is the proxy's word here, so passkeys need CLOUDHAL_BASE_URL.
       text("CLOUDHAL_PASSKEYS", s.passkeys === "off" ? "off" : "pinned"),
+      // RFC-0063: the bundle route's size limits are Cloudflare's, not this process's.
+      text("CLOUDHAL_BUNDLE_LIMIT", "off"),
       ...Object.entries(s.adminVars).map(([k, v]) => text(k, v)),
       ...smtpAdminBindings(s),
       ...formsKeyBindings(s.formsKey),

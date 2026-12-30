@@ -85,7 +85,7 @@ import type { D1Driver } from "@cloudhal/storage/d1";
 import { R2BlobStore } from "@cloudhal/storage/r2";
 import { type AdminOrigin, type AdminOriginEnv, adminOrigin, pinnedLinks } from "./admin-origin.ts";
 import { type AdminPasskeyEnv, adminPasskeys, passkeyHost } from "./admin-passkeys.ts";
-import { adminRoutesDeps } from "./admin-routes-deps.ts";
+import { type AdminRoutesEnv, adminRoutesDeps } from "./admin-routes-deps.ts";
 import { agentUploadMedia } from "./agent-uploads.ts";
 import { adminRender, type DevtoolsBinding } from "./browser-cdp.ts";
 import type { BrowserBinding } from "./browser-render.ts";
@@ -119,6 +119,7 @@ export interface AdminEnv
     MailEnv,
     BuildRoomsEnv,
     AiSearchEnv,
+    AdminRoutesEnv,
     AdminOriginEnv {
   DB: D1Database;
   BLOBS: R2Bucket;

@@ -1,5 +1,11 @@
 /** RFC-0063 §2 (#979): a site read in pages, the server's side and a pull's. */
 
+export {
+  type BundleLimits,
+  bundleOverLimit,
+  bundleTooLarge,
+  CLOUDFLARE_LIMITS,
+} from "./bundle-limit.ts";
 export { type PullPagesOptions, pullPages } from "./pull.ts";
 export { type SitePagesOptions, sitePages } from "./reader.ts";
 export { MAX_PASSES } from "./settle.ts";

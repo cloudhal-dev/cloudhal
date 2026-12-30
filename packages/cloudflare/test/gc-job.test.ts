@@ -4,7 +4,7 @@
  * `CLOUDHAL_GC` stops the job loudly without stopping the Worker. On better-sqlite3: the sweep's
  * D1 and do-sqlite behaviour is core-ts' shared suite's (`testing-gc.ts`).
  */
-import { nodeBodyKey, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
+import { CLOUDFLARE_LIMITS, nodeBodyKey, SiteGraphStore, seedStarterSite } from "@cloudhal/core-ts";
 import { MemoryBlobStore, type SqlDriver } from "@cloudhal/storage";
 import { BetterSqlite3Driver } from "@cloudhal/storage/sqlite";
 import { describe, expect, it } from "vitest";
@@ -100,7 +100,16 @@ describe("gc.sweep on the admin Worker", () => {
         storage,
       ),
     ).toEqual({
-      admin: { deployToken: "x".repeat(40), storage, gc: { gc: "on", paid: true } },
+      admin: {
+        deployToken: "x".repeat(40),
+        storage,
+        gc: { gc: "on", paid: true },
+        // RFC-0063: Cloudflare's limits on one bundle.
+        bundleLimits: CLOUDFLARE_LIMITS,
+      },
     });
+    // What the self-host image's config sets.
+    const selfHost = { CLOUDHAL_DEPLOY_TOKEN: "x".repeat(40), CLOUDHAL_BUNDLE_LIMIT: "off" };
+    expect(adminRoutesDeps(selfHost, storage).admin?.bundleLimits).toBeUndefined();
   });
 });

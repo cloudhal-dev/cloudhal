@@ -3,10 +3,13 @@
  * bundle formats this server reads and writes (RFC-0059 §5.3, #690): the CLI asks for and sends
  * `cloudhal.site-bundle@2` only when it is listed, so an older server keeps getting `@1`. With
  * `?siteId=` it also says `snapshots: "tree/1"` once every snapshot row of that site has a tree and
- * stores its header only (RFC-0059 §6.3, #685, `snapshotFormat`).
+ * stores its header only (RFC-0059 §6.3, #685, `snapshotFormat`). `sync` says that it also gives a
+ * site out in pages (RFC-0063 §2, `export.ts`), and how large they are.
  */
 
 import {
+  bundleOverLimit,
+  bundleTooLarge,
   exportSite,
   InvariantError,
   importSite,
@@ -15,10 +18,13 @@ import {
   isSiteBundleFormat,
   mediaBlobKey,
   normalizeHostname,
+  PAGE_LIMITS,
   SITE_BUNDLE_FORMAT,
   SITE_BUNDLE_FORMATS,
   type SiteBundle,
+  type SiteBundleFormat,
   type SiteGraphStore,
+  SYNC_PAGES_VERSION,
   SyncConflictError,
   snapshotFormat,
   tellChangedNodes,
@@ -52,11 +58,30 @@ const KEPT_CODES: ReadonlySet<string> = new Set([
   "site_changed",
 ]);
 
+function featuresOf({ pageLimits = PAGE_LIMITS }: AdminDeps) {
+  const sync = {
+    version: SYNC_PAGES_VERSION,
+    pageBytes: pageLimits.bytes,
+    pageRows: pageLimits.rows,
+  };
+  return { bundles: [...SITE_BUNDLE_FORMATS], sync };
+}
+
+/** RFC-0063: said before the site is read, instead of a Worker that dies halfway through it. */
+async function tooLargeFor(
+  { bundleLimits, storage }: AdminDeps,
+  siteId: string,
+  format: SiteBundleFormat,
+) {
+  const over = bundleLimits && (await bundleOverLimit(storage.sql, siteId, format, bundleLimits));
+  return over ? { error: "site_too_large", message: bundleTooLarge(over) } : undefined;
+}
+
 export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
   const { storage } = deps;
   return new Hono<Env>()
     .get("/features", async (c) => {
-      const features = { bundles: [...SITE_BUNDLE_FORMATS] };
+      const features = featuresOf(deps);
       // RFC-0059 §6.3 (#685): `?siteId=` adds how that site's snapshot rows are stored.
       const siteId = c.req.query("siteId");
       if (siteId === undefined || !(await c.get("store").getSite(siteId)))
@@ -72,6 +97,8 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
         throw badRequest(`format must be one of ${SITE_BUNDLE_FORMATS.join(", ")}`);
       if (!(await c.get("store").getSite(siteId)))
         return c.json({ error: "not_found", message: "site not found" }, 404);
+      const tooLarge = await tooLargeFor(deps, siteId, format);
+      if (tooLarge) return c.json(tooLarge, 413);
       return c.json(await exportSite(storage, siteId, { format }));
     })
     .put("/sites/:siteId/domains", async (c) => {

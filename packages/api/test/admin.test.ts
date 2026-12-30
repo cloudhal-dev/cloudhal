@@ -346,8 +346,9 @@ describe("admin bundle endpoints", () => {
     const auth = { authorization: `Bearer ${TOKEN}` };
     expect((await appA.request("/api/admin/features")).status).toBe(401);
     const features = await appA.request("/api/admin/features", { headers: auth });
+    const sync = { version: 1, pageBytes: 1_000_000, pageRows: 200 };
     expect(await features.json()).toEqual({
-      features: { bundles: ["cloudhal.site-bundle@1", "cloudhal.site-bundle@2"] },
+      features: { bundles: ["cloudhal.site-bundle@1", "cloudhal.site-bundle@2"], sync },
     });
     const get = (query = "") =>
       appA.request(`/api/admin/sites/${site.id}/bundle${query}`, { headers: auth });
@@ -380,13 +381,17 @@ describe("admin bundle endpoints", () => {
         features: Record<string, unknown>;
       };
     const bundles = ["cloudhal.site-bundle@1", "cloudhal.site-bundle@2"];
-    expect(await featuresOf(appB, site.id)).toEqual({ features: { bundles, snapshots: "tree/1" } });
-    expect(await featuresOf(appA, site.id)).toEqual({ features: { bundles, snapshots: "tree/1" } });
-    expect(await featuresOf(appA, "site_nothere00001")).toEqual({ features: { bundles } });
+    expect(await featuresOf(appB, site.id)).toEqual({
+      features: { bundles, sync, snapshots: "tree/1" },
+    });
+    expect(await featuresOf(appA, site.id)).toEqual({
+      features: { bundles, sync, snapshots: "tree/1" },
+    });
+    expect(await featuresOf(appA, "site_nothere00001")).toEqual({ features: { bundles, sync } });
     await a.sql.run("UPDATE snapshots SET root = 'invalid', tree = NULL WHERE site_id = ?", [
       site.id,
     ]);
-    expect(await featuresOf(appA, site.id)).toEqual({ features: { bundles } });
+    expect(await featuresOf(appA, site.id)).toEqual({ features: { bundles, sync } });
   });
 
   it("refuses a pushed reference or repeater definition with 409 fields_unsupported without the capability (RFC-0045)", async () => {
