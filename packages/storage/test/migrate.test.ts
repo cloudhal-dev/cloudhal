@@ -98,6 +98,7 @@ describe("migrate", () => {
       "0054_site_dirty",
       "0055_snapshot_recorder",
       "0056_site_imports",
+      "0057_export_grants",
     ]);
     expect((await migrate(driver, migrations)).applied).toEqual([]);
     expect(await appliedMigrations(driver)).toEqual([
@@ -157,6 +158,7 @@ describe("migrate", () => {
       "0054_site_dirty",
       "0055_snapshot_recorder",
       "0056_site_imports",
+      "0057_export_grants",
     ]);
     const tables = await driver.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -196,6 +198,7 @@ describe("migrate", () => {
       "entry_list_values",
       "entry_refs",
       "entry_refs_state",
+      "export_grants",
       "form_secrets",
       "form_settings",
       "gc_moves",
@@ -323,6 +326,7 @@ describe("migrate", () => {
       "0054_site_dirty",
       "0055_snapshot_recorder",
       "0056_site_imports",
+      "0057_export_grants",
     ]);
     expect(await appliedMigrations(driver)).toEqual([
       "0001_init",
@@ -381,6 +385,7 @@ describe("migrate", () => {
       "0054_site_dirty",
       "0055_snapshot_recorder",
       "0056_site_imports",
+      "0057_export_grants",
     ]);
     await h.dispose();
   });
@@ -446,6 +451,7 @@ describe("migrate", () => {
       "0054_site_dirty",
       "0055_snapshot_recorder",
       "0056_site_imports",
+      "0057_export_grants",
     ]);
     const ok = await driver.get("SELECT name FROM sqlite_master WHERE name = 'ok'");
     expect(ok).toBeUndefined();
@@ -705,6 +711,7 @@ describe("0053_snapshot_squash (RFC-0059 §4.4, #677)", () => {
       "0054_site_dirty",
       "0055_snapshot_recorder",
       "0056_site_imports",
+      "0057_export_grants",
     ]);
     await driver.run(insert, ["snap_folded", '{"squashedInto":"snap_old"}']);
     await driver.run(insert, ["snap_text", "not json"]);

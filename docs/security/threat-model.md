@@ -17,6 +17,7 @@ Staff roles are named sets of scopes (RFC-0005, ADR-0018). A person's role is re
 | Automation key | API key (`x-api-key` or `Authorization: Bearer`) minted for one automation by the person who created it (RFC-0008) | An agent key that works only inside its automation's run windows (outside them only `begin_run`, `get_mode` and `pause_automation` answer); narrowed to its owner's current role, capped by the automation's mode cap, never `bypass`; within budgets; read, label and hide only once its run reads visitor-supplied text |
 | Scheduler | System actor (`sys_scheduler`) inside the admin Worker or the Node process; no credential | Publishes releases on behalf of the person who approved them, runs built-in jobs, opens and closes run windows (RFC-0008) |
 | Operator | Deployment token (bearer) | Export/import whole sites (`cloudhal push/pull`); recover ownership (`cloudhal owner transfer`); export/import reader comments, with commenters' emails (`cloudhal comments export|import --remote`, RFC-0007); read the scheduler's status and run a tick (`cloudhal schedules status|list|run-due --remote`, RFC-0008) |
+| Approved copy (`cloudhal pull`) | Export token (`chx_…`, bearer), made after the Owner approves in Studio (RFC-0064) | Reads one site for at most an hour: its export pages, media and the features answer. No writes, no other site, no accounts, comments or secrets. Ends when the command is done, when the Owner stops it, and at the next call once its person is not the Owner |
 | Site visitor | — | Published pages; drafts only with a signed preview link; sends analytics beacons, which count only for published pages (RFC-0006); sends comments and reports, which are held for moderation (RFC-0007) |
 
 ## Promises and controls
@@ -27,6 +28,7 @@ Staff roles are named sets of scopes (RFC-0005, ADR-0018). A person's role is re
    - minting a key, raising a key's mode and granting an elevation;
    - approving a request filed by one's own agent, which includes every elevation request and so every `auto` elevation (denying never needs it; other approvals stay as they are);
    - accepting an OAuth connection;
+   - approving a copy of the whole site (RFC-0064);
    - changing a member's role, sites or membership, inviting, issuing a reset link and removing a member's passkeys;
    - adding or removing one's own passkey, changing the password and changing where reader posts go.
 
@@ -121,6 +123,7 @@ Agent upload links let an agent send a file's bytes with a plain PUT instead of 
 - **An account without a password can be locked out** (RFC-0060 P7). Its passkeys stop working when passkeys are turned off or Studio moves to another host. The server refuses to turn a password off where no way back exists, and warns before and after such a change, but it can't prevent the change. A mail sender that is configured but doesn't deliver counts as a way back.
 - **Administrator-issued password reset links** (`chrst_…`, one hour, single use) let an Administrator take over a non-Owner account; they are audited, and never issued for the Owner.
 - **The deployment token is root** for site data (read drafts, replace content). Keep `.cloudhal/deploy/secrets.json` private; rotation tooling is pending.
+- **An approved copy leaves the deployment.** Whoever holds an export token has up to an hour to read every draft and the full history of one site, and what was read cannot be taken back. A browser agent in the Owner's session can approve one within 15 minutes of a sign-in, as it can create a key. Approvals, starts and ends are audited; the pages read are not.
 - **Preview tokens and agent keys do not expire by default** (preview links up to 7 days; keys until revoked). Revoke keys in Studio; shorter defaults are planned.
 - **Approval prompts include agent-chosen titles** (shortened and quoted). Read the change list, not just the counts.
 - **`auto` mode publishes without a person** within the low-risk rule. A wrong but small article change can go live; it is audited as auto-approved and one rollback away. Prefer a time-boxed elevation over a permanent `auto` key.

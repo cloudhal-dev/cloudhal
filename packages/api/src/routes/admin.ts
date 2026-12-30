@@ -1,7 +1,8 @@
 /**
  * Operator endpoints used by `cloudhal push` / `cloudhal pull`, authenticated with the deployment
  * token (`Authorization: Bearer <CLOUDHAL_DEPLOY_TOKEN>`), not a user session: they exist before
- * any user does and move whole sites.
+ * any user does and move whole sites. The routes `ROUTE_SCOPES` marks `export-grant` also take a
+ * token the Owner approved for the site in the path (RFC-0064, `export-grants.ts`): they only read.
  *
  * - `GET  /api/admin/features[?siteId=]` → `{features: {bundles, sync, snapshots?}}`: the site bundle
  *   formats this server reads and writes (RFC-0059 §5.3); `cloudhal push`/`pull` use `@2` only when
@@ -82,9 +83,12 @@
  *   (`cloudhal push --cancel-schedules`).
  */
 
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import type { Env } from "../context.ts";
+import { EXPORT_TOKEN_PREFIX } from "../export-grants.ts";
 import { fieldOperationHandlers } from "../field-operations.ts";
+import { requirementFor } from "../scopes.ts";
+import { isToken } from "../tokens.ts";
 import { accountsAdminRoutes } from "./admin/accounts.ts";
 import { aiAdminRoutes } from "./admin/ai.ts";
 import { analyticsAdminRoutes } from "./admin/analytics.ts";
@@ -101,6 +105,7 @@ import { siteOpsAdminRoutes } from "./admin/site-ops.ts";
 import { siteWorkersAdminRoutes } from "./admin/site-workers.ts";
 import { sitesAdminRoutes } from "./admin/sites.ts";
 import { syncAdminRoutes } from "./admin/sync.ts";
+import { bearerOf, EXPORT_ENDED } from "./export-grants.ts";
 
 export { ROLLUP_MAX_SITE_DAYS_PER_CALL } from "./admin/analytics.ts";
 export { OPERATOR_ACTOR, timingSafeEqual } from "./admin/shared.ts";
@@ -112,17 +117,40 @@ export { OPERATOR_ACTOR, timingSafeEqual } from "./admin/shared.ts";
 const NOT_THE_TOKEN =
   "deployment token required: this is not the one this deployment has. The project that ran the last `cloudhal deploy` keeps it in .cloudhal/deploy/secrets.json. Workers Builds makes a new one in every build and keeps none.";
 
+/** The site an `export-grant` request is about: in the path, for `/features` in the query. */
+const siteAsked = (c: Context<Env>): string | undefined =>
+  /^\/api\/admin\/sites\/([^/]+)/.exec(c.req.path)?.[1] ?? c.req.query("siteId");
+
+/** Why an export token does not open this request (RFC-0064 §3), or undefined when it does. */
+async function exportRefusal(c: Context<Env>, deps: AdminDeps, token: string) {
+  // Before the token is looked up: these answers say nothing about it.
+  const forbidden = (message: string) => c.json({ error: "forbidden", message }, 403);
+  if (requirementFor(c.req.method, c.req.path) !== "export-grant")
+    return forbidden("an export token only reads a site; this needs the deployment token");
+  const grant = await deps.exportGrants?.verify(token, c.get("now")());
+  if (!grant) return c.json({ error: "export_ended", message: EXPORT_ENDED }, 401);
+  const siteId = siteAsked(c);
+  if (siteId !== undefined && siteId !== grant.siteId)
+    return forbidden("this export token reads another site");
+  return undefined;
+}
+
 export function adminRoutes(deployToken: string, deps: AdminDeps): Hono<Env> {
   return (
     new Hono<Env>()
       .use("*", async (c, next) => {
-        const given = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-        if (!given || !timingSafeEqual(given, deployToken))
-          return c.json({ error: "unauthorized", message: NOT_THE_TOKEN }, 401);
+        const given = bearerOf(c);
+        if (!given || !timingSafeEqual(given, deployToken)) {
+          if (!deps.exportGrants || !isToken(EXPORT_TOKEN_PREFIX, given))
+            return c.json({ error: "unauthorized", message: NOT_THE_TOKEN }, 401);
+          const refused = await exportRefusal(c, deps, given);
+          return refused ?? next();
+        }
         c.set("store", c.get("store").as(OPERATOR_ACTOR)); // RFC-0059 A3: the author of its writes
         await next();
       })
-      // Mounted after the token check, so every area needs the deployment token.
+      // Mounted after the token check, so every area needs the deployment token (`export-grant`
+      // routes: or an export token).
       .route("/", ownerAdminRoutes())
       .route("/", accountsAdminRoutes(deps))
       .route("/", analyticsAdminRoutes())

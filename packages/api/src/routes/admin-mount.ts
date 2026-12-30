@@ -5,12 +5,31 @@
  */
 import type { Hono } from "hono";
 import type { ApiDeps, Env } from "../context.ts";
+import { ExportGrants } from "../export-grants.ts";
 import { adminRoutes } from "./admin.ts";
+import { commandExportGrants, siteExportGrants } from "./export-grants.ts";
 
 export const MIN_DEPLOY_TOKEN_LENGTH = 32;
 
 /** Health problems the admin mount found; empty when the admin routes are served or not wanted. */
 export type AdminProblem = "deploy_token_invalid";
+
+/**
+ * RFC-0064: whether the Owner can approve a copy for `cloudhal pull` here; `/api/health` says it. It
+ * needs accounts and the operator's export routes.
+ */
+export function takesExportGrants(deps: ApiDeps): boolean {
+  const served = (deps.admin?.deployToken.length ?? 0) >= MIN_DEPLOY_TOKEN_LENGTH;
+  return served && Boolean(deps.staff) && !deps.playground;
+}
+
+function mountExportGrants(app: Hono<Env>, deps: ApiDeps): ExportGrants | undefined {
+  if (!deps.admin || !deps.staff || !takesExportGrants(deps)) return undefined;
+  const grants = new ExportGrants(deps.admin.storage.sql, deps.staff);
+  app.route("/api/sites/:siteId/export-grants", siteExportGrants(grants));
+  app.route("/api/export-grants", commandExportGrants(grants));
+  return grants;
+}
 
 export function mountAdmin(app: Hono<Env>, deps: ApiDeps): AdminProblem[] {
   if (!deps.admin) return [];
@@ -20,6 +39,7 @@ export function mountAdmin(app: Hono<Env>, deps: ApiDeps): AdminProblem[] {
       "/api/admin",
       adminRoutes(deployToken, {
         storage,
+        exportGrants: mountExportGrants(app, deps),
         aiTransport: deps.ai?.transport,
         render: deps.mcp?.render,
         gc,

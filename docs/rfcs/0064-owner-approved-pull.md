@@ -1,6 +1,6 @@
 # RFC-0064: `cloudhal pull` with the Owner's approval
 
-- Status: Accepted (2026-12-30, by Halil, with the recommended answer to each of the five questions). See ADR-0063. Not built yet.
+- Status: Accepted (2026-12-30, by Halil, with the recommended answer to each of the five questions). See ADR-0063. Built so far: #1000 and the server (#1007, rollout step 2).
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-30
 - Issue: #998
 - Related: RFC-0005 (roles, I1, I7, I15), RFC-0044 (OAuth for agents), RFC-0048 (upload links), RFC-0060 (fresh sign-in, passkeys), RFC-0061 / ADR-0062 (audit channel), RFC-0063 (paged pull and push), [deploy-button.md](../guides/deploy-button.md)
@@ -45,9 +45,9 @@ The command listens on a free port of `127.0.0.1` and makes a random `verifier` 
 
 ```
 GET  <admin>/pull/approve?site=<id>&challenge=<S256(verifier)>&port=<n>&state=<random>   Studio page
-POST /api/sites/:siteId/export-grants          { challenge }        → { code, expiresAt }
+POST /api/sites/:siteId/export-grants          { challenge }        → { id, code, expiresAt }
      → http://127.0.0.1:<port>/?code=…&state=…                      browser, back to the command
-POST /api/export-grants/redeem                 { code, verifier }   → { token, expiresAt }
+POST /api/export-grants/redeem                 { code, verifier }   → { token, expiresAt, siteId, approvedBy }
 DELETE /api/export-grants/current              Bearer <token>       → 204, when the pull ends
 ```
 
@@ -131,7 +131,7 @@ Today a fresh clone has no local site, so `cloudhal deploy` stops there. After a
 - **New CLI, older deployment:** the deployment does not list `features.exportGrants`. That answer needs a credential, so the command asks the public `GET /api/health` instead, which gains `exportGrants: 1`. Without it the command says to update the deployment.
 - **Older CLI:** works as before with the deployment token.
 - **Self-host:** the same routes. The deployment token stays the normal way there.
-- **`cloudhal studio --no-auth` and the playground:** no Owner to ask, so the routes answer 404.
+- **`cloudhal studio --no-auth` and the playground:** no Owner to ask. The routes answer 404, in a playground 403 like every operator route.
 
 ## Security & policy impact
 

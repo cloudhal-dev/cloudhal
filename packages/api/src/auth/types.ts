@@ -332,8 +332,11 @@ export const NOT_A_MEMBER_MESSAGE =
 
 export const API_KEY_HEADER = "x-api-key";
 
-/** `/api/admin/*` takes `Authorization: Bearer <CLOUDHAL_DEPLOY_TOKEN>`, never an agent key. */
-const DEPLOY_TOKEN_PATHS = /^\/api\/admin(\/|$)/;
+/**
+ * `/api/admin/*` takes `Authorization: Bearer <CLOUDHAL_DEPLOY_TOKEN>` (or RFC-0064's export token,
+ * as `/api/export-grants/*` does), never an agent key.
+ */
+const DEPLOY_TOKEN_PATHS = /^\/api\/(admin|export-grants)(\/|$)/;
 
 /**
  * The agent key a request carries: `x-api-key`, else `Authorization: Bearer <key>` (what most MCP

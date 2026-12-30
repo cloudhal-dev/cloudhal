@@ -18,6 +18,7 @@
  *   `PUT /api/members/:userId/sites` — role, removal, per-site roles;
  * - `POST /api/members/:userId/password-reset`, `POST /api/invites` — reset links and invites;
  * - `DELETE /api/members/:userId/passkeys` — an Administrator's removal of a member's passkeys;
+ * - `POST /api/sites/:siteId/export-grants` — a copy of the whole site (RFC-0064);
  * - `POST /api/auth/change-password` — Better Auth's password change, for a member's session;
  * - `POST /api/sites/:siteId/approvals/:approvalId/approve` — only a pending request filed by the
  *   approver's own agent (which every elevation request is, `auto` ones included).
@@ -115,6 +116,7 @@ const FRESH_ROUTES: Readonly<Record<string, FreshRule>> = {
   "POST /api/members/:userId/password-reset": { action: "making a password reset link" },
   "DELETE /api/members/:userId/passkeys": { action: "removing a member's passkeys" },
   "POST /api/invites": { action: "inviting someone" },
+  "POST /api/sites/:siteId/export-grants": { action: "approving a copy of the site" },
   "POST /api/sites/:siteId/approvals/:approvalId/:decision": {
     action: "approving your own agent's request",
     when: approvesOwnAgent,

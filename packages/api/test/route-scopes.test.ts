@@ -80,6 +80,24 @@ describe("ROUTE_SCOPES (I15)", () => {
     expect(links).toEqual(["PUT /api/sites/:siteId/assets/agent-uploads/:uploadId"]);
   });
 
+  it("declares `export-grant` on the reads of `cloudhal pull` only (RFC-0064 §3)", () => {
+    const reads = ROUTE_SCOPES.filter(([, , req]) => req === "export-grant").map(
+      ([m, p]) => `${m} ${p}`,
+    );
+    const site = "/api/admin/sites/:siteId";
+    expect(reads.sort()).toEqual([
+      "GET /api/admin/features",
+      `GET ${site}/export`,
+      `GET ${site}/export/ledger`,
+      `GET ${site}/export/nodes`,
+      `GET ${site}/export/snapshots`,
+      `GET ${site}/media/:sha256`,
+      `POST ${site}/export/objects`, // a list of hashes to read
+    ]);
+    expect(requirementFor("PUT", "/api/admin/sites/site_x/media/abc")).toBe("deploy-token");
+    expect(requirementFor("GET", "/api/admin/sites/site_x/bundle")).toBe("deploy-token");
+  });
+
   it("refuses a route that was mounted without a declaration", async () => {
     const app = await fullApp();
     app.get("/api/undeclared", (c) => c.json({ leaked: true }));

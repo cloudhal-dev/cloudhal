@@ -113,7 +113,7 @@ export async function setUp(backend: RolesBackend, deployment: Deployment = {}) 
       signUp: auth.signUp,
       passkeys: auth.passkeys,
       audit: new AuditLog(b.sql),
-      admin: { deployToken: DEPLOY_TOKEN, storage: { sql: b.sql, blobs: b.blobs } },
+      admin: { deployToken: DEPLOY_TOKEN, storage: { sql, blobs: b.blobs } },
       now: () => new Date(Date.now() + shift),
       defer: (task) => void pending.push(task),
       ...(d.mail
@@ -240,6 +240,8 @@ export async function setUp(backend: RolesBackend, deployment: Deployment = {}) 
     );
   return {
     sql: b.sql,
+    store: b.store,
+    blobs: b.blobs,
     mailbox,
     call,
     json,
