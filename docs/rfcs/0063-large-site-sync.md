@@ -1,6 +1,6 @@
 # RFC-0063: Moving a large site in pages
 
-- Status: phase 1 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11): it repairs backups that cannot be restored and edits that an import overwrites (#928). Phases 2 and 3 accepted (2026-12-30, by the coordinating agent session, under the same authority). Phase 2 is built (#979); §2 says what it does, and "Built" there where that differs from the proposal. Phase 3 is built (#980); see "Import by tree record" in §2. Phase 4 waits for a measurement on a real D1.
+- Status: phase 1 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11): it repairs backups that cannot be restored and edits that an import overwrites (#928). Phases 2 and 3 accepted (2026-12-30, by the coordinating agent session, under the same authority). Phase 2 is built (#979); §2 says what it does, and "Built" there where that differs from the proposal. Phase 3 is built (#980); see "Import by tree record" in §2. Phase 4 accepted (2026-12-30, by the coordinating agent session, under the same authority), after the commit was measured on a real D1; see "The commit on a real D1".
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-28
 - Issue: #921 (found in #907).
 - Amends: RFC-0039 invariant 6 (one atomic batch of at most 1,000 statements), RFC-0059 §4.1a (which imports renew the hold) and §5.3 (how `pull` negotiates). Phase 4 would amend §4.1a again (how long an import holds off the sweep) and §5.3 for `push`.
@@ -195,7 +195,7 @@ Only the commit has to be atomic, and it is one `batch()`; there is no interacti
 ### 5. Limits
 
 - **Workers Free:** a page may still pass 10 ms of CPU (#922). Rows written, calculated from the indexes: a first push of the long site costs ≈70 rows per node, so ≈1,400 nodes use the day's 100,000. Running it again the next day continues. Later pushes write only what changed.
-- **The commit** still grows with the number of *changed* nodes and must finish in 30 s. Locally, the same delete and insert took 0.4 s for 3,000 long nodes and 2.3 s for 10,000 (measured). D1's own documentation warns about statements that change hundreds of MB. Phase 4 therefore starts with a measurement on a real D1, and the server refuses a larger import at the first node page with the limit it measured.
+- **The commit** still grows with the number of *changed* nodes and must finish in 30 s. Locally, the same delete and insert took 0.4 s for 3,000 long nodes and 2.3 s for 10,000 (measured). D1's own documentation warns about statements that change hundreds of MB. On a real D1, 10,000 took at most 3.7 s ("The commit on a real D1"); the server refuses a larger import at the first node page.
 
 ## Alternatives considered
 
@@ -245,8 +245,24 @@ One PR each. A counting test store records the calls, the largest result and the
 
 Phase 4 starts only after the commit was measured on a real D1 with 3,000 and 10,000 long nodes. If 10,000 does not fit well inside 30 s, a *new* site can land in chunks with its site node last, the mirror of how a site is deleted: nothing lists it before then. An existing site keeps the measured limit.
 
+### The commit on a real D1
+
+*Measured* on 2026-12-30 on Cloudflare: a temporary D1 (Western Europe, Workers Paid) with nothing else on it, `pnpm bench:site-history commit`. The batch is §3's: the guard, the delete and insert of `nodes` with its indexes, `asset_refs` and `entry_refs`. Nodes are about 17 KB, three languages to a translation group, with one asset and one entry reference each (assumed). Each row is one run; "replaced" writes every node of the site again.
+
+| Nodes | Import | The whole request | SQL time of the batch | Rows written | Longest wait of another query |
+|---|---|---|---|---|---|
+| 3,000 | new site | 1.4 s | 0.3 s | 33,001 | 0.6 s |
+| 3,000 | replaced, twice | 1.3 s, 1.3 s | 0.6 s, 0.5 s | 42,001 | 0.9 s |
+| 10,000 | new site | 2.2 s | 1.0 s | 110,001 | 2.3 s |
+| 10,000 | replaced, twice | 3.7 s, 3.7 s | 2.4 s, 2.2 s | 140,001 | 3.9 s |
+
+- **10,000 nodes fit well inside 30 s**, so no site has to land in chunks, a new one included.
+- **The limit:** the SQL time grows about four times from 3,000 to 10,000, a little faster than the nodes. 50,000 (`MAX_IMPORT_NODES`) was not measured. Until it is, the server refuses more than 10,000 staged nodes at the first node page.
+- **Other queries wait while it runs**, since a D1 database runs one at a time. For a replace of 10,000 nodes that is a pause of up to 4 s for every site of the database.
+- **Not in these numbers:** staging, which took 12.6–13.6 s for 10,000 nodes in batches made by the Worker itself, so without an upload; the import hold, releases, hosts and the list values' reset.
+
 ## Open questions
 
 1. **When a push meets an edit made after it started, should it stop or overwrite?** Today it overwrites without a word. *Recommend:* stop and name the nodes, with `--replace` too. Phase 1 already does this for today's import (see Status), because losing an edit without a word is a bug.
 2. **Should `cloudhal export` and `import` also run in constant memory?** *Recommend:* not now. After phases 2 and 3 the user's machine needs memory for the bodies only, not for snapshots × nodes, which is enough for some 10,000 long nodes in Node's default heap (calculated).
-3. **Build phase 4, or stop after phase 3?** Until it exists, a large deployment can be backed up but a lost one cannot be refilled. *Recommend:* build it, after the D1 measurement.
+3. **Build phase 4, or stop after phase 3?** Until it exists, a large deployment can be backed up but a lost one cannot be refilled. *Recommend:* build it, after the D1 measurement. *Answered 2026-12-30:* build it (see Status).

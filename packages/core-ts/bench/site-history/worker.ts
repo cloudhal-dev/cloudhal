@@ -1,13 +1,15 @@
 /**
  * The Worker of the `SiteHistory` measurement (#678, RFC-0059 §7): one route per step, called by
- * `run.ts`. Not product code: no auth, and the caller names the site. How to run it: `run.ts`.
+ * `run.ts`. Not product code: the caller names the site. On Miniflare it is open (`OPEN`); deployed,
+ * it answers only requests with its `TOKEN`, and nothing without one. How to run it: `run.ts`.
  */
 import "../../../cloudflare/src/workerd-prelude.ts";
 import { migrate, migrations } from "@cloudhal/storage";
 import { D1Driver } from "@cloudhal/storage/d1";
 import { reachedBuckets } from "../../src/gc/sweep-buckets.ts";
 import { GC_BUDGETS, parseGcModes, runGc, runSquash } from "../../src/index.ts";
-import { meteredBlobs, meteredD1, zeroCounts } from "./meter.ts";
+import { commit, stage, unstage } from "./commit.ts";
+import { meteredBlobs, meteredD1, WRITTEN_HEADER, zeroCounts } from "./meter.ts";
 import type { MoveOptions } from "./move.ts";
 import type { BenchEnv } from "./object.ts";
 import { lateCall, publish, type SaveInput, save } from "./saves.ts";
@@ -152,17 +154,31 @@ const ROUTES: Readonly<Record<string, Route>> = {
   "/move": (env, body: MoveOptions) => stubOf(env, body.siteId).startMove(body),
   "/move-state": async (env, body) => stubOf(env, body.siteId).moveState(),
   "/move-compare": compareMove,
+  "/stage": (env, body) => stage(env, body),
+  "/commit": (env, body) => commit(env, body),
+  "/unstage": (env, body) => unstage(env, body),
 };
+
+const allowed = (request: Request, env: BenchEnv): boolean =>
+  env.OPEN === true ||
+  (Boolean(env.TOKEN) && request.headers.get("authorization") === `Bearer ${env.TOKEN}`);
 
 export default {
   async fetch(request: Request, env: BenchEnv): Promise<Response> {
+    if (!allowed(request, env)) return new Response("not found", { status: 404 });
     const route = ROUTES[new URL(request.url).pathname];
     if (!route) return new Response("not found", { status: 404 });
+    // Every row the request writes, seeding included: `run.ts` stops at `--max-written`.
+    const total = zeroCounts();
+    const metered = { ...env, DB: meteredD1(env.DB, total) };
+    const headers = () => ({ [WRITTEN_HEADER]: String(total.d1Written) });
     try {
-      return Response.json((await route(env, await request.json())) ?? {});
+      const answer = (await route(metered, await request.json())) ?? {};
+      return Response.json(answer, { headers: headers() });
     } catch (e) {
       console.error(e);
-      return new Response(e instanceof Error ? e.message : "failed", { status: 500 });
+      const message = e instanceof Error ? e.message : "failed";
+      return new Response(message, { status: 500, headers: headers() });
     }
   },
 };
