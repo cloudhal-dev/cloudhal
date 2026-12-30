@@ -45,6 +45,7 @@ import {
   siteConfigFor,
 } from "../prepare.ts";
 import { downgradeGuard } from "../schedules-guard.ts";
+import { secretsGuard } from "../secrets-guard.ts";
 import { attachedWorkers } from "../served-sites.ts";
 import { commentsResult, formsResult } from "../settings.ts";
 import { shipWorkers } from "../ship.ts";
@@ -193,11 +194,12 @@ export async function deployRelease(options: DeployOptions): Promise<DeployResul
     log,
   });
   const ctx = await loadDeploy(options);
+  const kept = await secretsGuard(ctx); // #1000
   const manifest = release.manifest;
 
   const { analytics, comments } = await analyticsAndComments(ctx);
   const { withIds, databaseCreated } = await provision(ctx);
-  const secrets = await deploySecrets(ctx);
+  const secrets = await deploySecrets(ctx, kept);
   const previous = ctx.previous;
   if (!options.dryRun && previous?.adminUrl) {
     const target = {

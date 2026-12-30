@@ -22,6 +22,13 @@ import { deploy, init, pullSite, pushSite, readProjectConfig } from "../src/inde
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const STARTER_NODE_MODULES = path.resolve(here, "../../../starters/blog/node_modules");
+/** `wrangler secret list` of a Worker that does not exist yet (#1000). */
+const NO_WORKER = {
+  code: 1,
+  stdout: "",
+  stderr: "This Worker does not exist [code: 10007]",
+  records: [],
+};
 const jsonc = async (file: string) =>
   JSON.parse((await readFile(file, "utf8")).replace(/^\s*\/\/.*$/gm, "")) as Record<
     string,
@@ -317,6 +324,7 @@ describe("cloudhal deploy", () => {
         stderr: "",
         records,
       });
+      if (args[0] === "secret") return NO_WORKER;
       if (args[0] === "d1" && args[1] === "info")
         return databaseCreated
           ? ok(JSON.stringify({ uuid: "11111111-2222-3333-4444-555555555555" }))
@@ -345,6 +353,9 @@ describe("cloudhal deploy", () => {
       log: (l) => lines.push(l),
     });
     expect(calls).toEqual([
+      // #1000: the secrets come from a dry run, so no Worker may have them yet
+      "secret list --name deploy-me-site --format json",
+      "secret list --name deploy-me-admin --format json",
       "d1 info deploy-me-db --json",
       "d1 create deploy-me-db",
       "d1 info deploy-me-db --json",
@@ -499,6 +510,7 @@ describe("cloudhal deploy", () => {
         stderr: "",
         records,
       });
+      if (args[0] === "secret") return NO_WORKER;
       if (args[0] === "d1" && args[1] === "info" && infoFailures-- > 0)
         return {
           code: 1,
@@ -632,6 +644,7 @@ describe("cloudhal deploy", () => {
         stderr: "",
         records,
       });
+      if (args[0] === "secret") return NO_WORKER;
       if (args[0] === "d1" && args[1] === "info")
         return ok(JSON.stringify({ uuid: "11111111-2222-3333-4444-555555555555" }));
       if (args[0] === "deploy" && args.includes("-c")) {
@@ -820,6 +833,7 @@ describe("cloudhal deploy", () => {
         stderr: "",
         records,
       });
+      if (args[0] === "secret") return NO_WORKER;
       if (args[0] === "d1" && args[1] === "info")
         return created.has(args[2] as string)
           ? ok(JSON.stringify({ uuid: "11111111-2222-3333-4444-555555555555" }))
@@ -946,6 +960,7 @@ describe("cloudhal deploy", () => {
         stderr: "",
         records,
       });
+      if (args[0] === "secret") return NO_WORKER;
       if (args[0] === "d1" && args[1] === "info")
         return {
           ...ok(),

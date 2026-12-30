@@ -54,6 +54,7 @@ export const OPTIONS = {
   scheduler: { type: "string" },
   plan: { type: "string" },
   "force-downgrade": { type: "boolean" },
+  "keep-secrets": { type: "boolean" },
   "no-build-studio": { type: "boolean" },
   release: { type: "boolean" },
   "allow-single-factor": { type: "boolean" },

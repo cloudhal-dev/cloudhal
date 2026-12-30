@@ -25,15 +25,24 @@ import {
 import { buildsSecrets, setupInstructions } from "./workers-builds.ts";
 
 /** What this deploy sets on each Worker, and the values it knows (all of them, outside Workers Builds). */
-export async function deploySecrets(ctx: DeployContext): Promise<{
+export async function deploySecrets(
+  ctx: DeployContext,
+  /** What `secretsGuard` leaves on the Workers. */
+  keep: readonly string[],
+): Promise<{
   site: Partial<DeploySecrets>;
   admin: Partial<DeploySecrets>;
   known: Partial<DeploySecrets>;
 }> {
   if (ctx.workersBuilds && !ctx.options.dryRun)
     return buildsSecrets(ctx.run, { cwd: ctx.options.projectDir, dir: ctx.dir, names: ctx.names });
-  const all = await loadOrCreateSecrets(ctx.dir);
-  const site = Object.fromEntries(SITE_SECRET_KEYS.map((k) => [k, all[k]]));
+  const all: Partial<DeploySecrets> = await loadOrCreateSecrets(ctx.dir, {
+    keep,
+    trial: Boolean(ctx.options.dryRun),
+  });
+  const site = Object.fromEntries(
+    SITE_SECRET_KEYS.filter((k) => all[k] !== undefined).map((k) => [k, all[k]]),
+  );
   return { site, admin: all, known: all };
 }
 

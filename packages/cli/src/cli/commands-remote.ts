@@ -74,6 +74,7 @@ const deployCommand: CliCommand = async (rest, values, { projectDir }) => {
     ...(ticker ? { scheduler: ticker } : {}),
     ...(plan ? { plan } : {}),
     ...(values["force-downgrade"] ? { forceDowngrade: true } : {}),
+    ...(values["keep-secrets"] ? { keepSecrets: true } : {}),
     ...(values["no-build-studio"] ? { buildStudio: false } : {}),
     ...release,
     log: (l) => console.log(l),

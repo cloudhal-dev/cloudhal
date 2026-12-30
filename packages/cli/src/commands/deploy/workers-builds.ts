@@ -21,6 +21,7 @@ import { chmod, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { openLocalStore } from "@cloudhal/core-ts/local";
 import type { DeploymentNames, workerNames } from "../../cloudflare/config.ts";
+import { workerSecretNames } from "../../cloudflare/worker-secrets.ts";
 import type { WranglerRunner } from "../../cloudflare/wrangler.ts";
 import type { ProjectConfig } from "../../config.ts";
 import { seedProjectSite } from "../../seed-site.ts";
@@ -79,26 +80,6 @@ export async function seedIfMissing(
   );
 }
 
-async function secretNames(run: WranglerRunner, worker: string, cwd: string): Promise<Set<string>> {
-  const r = await run(["secret", "list", "--name", worker, "--format", "json"], {
-    cwd,
-    quiet: true,
-  });
-  if (r.code !== 0) {
-    // A Worker that does not exist yet has no secrets; any other failure must stop the deploy,
-    // or the secrets would be replaced and what they encrypt lost.
-    if (/not found|10007/i.test(r.stderr + r.stdout)) return new Set();
-    throw new Error(
-      `Workers Builds: could not list the secrets of ${worker}:\n${(r.stderr || r.stdout).slice(-2000)}`,
-    );
-  }
-  try {
-    return new Set((JSON.parse(r.stdout) as { name: string }[]).map((s) => s.name));
-  } catch {
-    throw new Error(`Workers Builds: could not read the secret list of ${worker}`);
-  }
-}
-
 export interface BuildsSecrets {
   /** What this deploy sets on each Worker; everything else the Workers keep. */
   readonly site: Partial<DeploySecrets>;
@@ -115,8 +96,8 @@ export async function buildsSecrets(
   run: WranglerRunner,
   input: { cwd: string; dir: string; names: ReturnType<typeof workerNames> },
 ): Promise<BuildsSecrets> {
-  const site = await secretNames(run, input.names.site, input.cwd);
-  const admin = await secretNames(run, input.names.admin, input.cwd);
+  const site = await workerSecretNames(run, input.names.site, input.cwd);
+  const admin = await workerSecretNames(run, input.names.admin, input.cwd);
   const shared: readonly string[] = SITE_SECRET_KEYS;
   const known: Partial<DeploySecrets> & { CLOUDHAL_DEPLOY_TOKEN: string } = {
     CLOUDHAL_DEPLOY_TOKEN: randomSecret(),
