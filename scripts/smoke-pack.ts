@@ -20,6 +20,8 @@ import { fileURLToPath } from "node:url";
 import { PACKAGES } from "./build-packages.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+/** A rule of `platform.css` that every page needs. */
+const PLATFORM_RULE = ".ch-header__inner";
 const keep = process.argv.includes("--keep");
 const tarballsArg = process.argv.indexOf("--tarballs");
 const tarballsDir = tarballsArg === -1 ? undefined : process.argv[tarballsArg + 1];
@@ -110,6 +112,14 @@ try {
   if (!/<h1[^>]*>Smoke Site<\/h1>/.test(html))
     throw new Error("built home page does not show the site name");
   console.log("✓ static build renders the site");
+  // #1009: an Astro release dropped the platform's stylesheet, and only a look at the page showed it.
+  const sheets = [...html.matchAll(/href="(\/_astro\/[^"]+\.css)"/g)].map((m) => m[1] as string);
+  const css = await Promise.all(sheets.map((s) => readFile(path.join(site, "dist", s), "utf8")));
+  if (!css.some((c) => c.includes(PLATFORM_RULE)))
+    throw new Error(
+      `the built home page has no platform styles (${sheets.join(", ") || "no CSS"})`,
+    );
+  console.log("✓ the built page has the platform's styles");
 
   // cloudhal dev serves live pages
   const port = 41000 + Math.floor(Math.random() * 10000);
@@ -123,17 +133,22 @@ try {
   const exited = new Promise((resolve) => dev.once("exit", resolve));
   try {
     let ok = false;
+    let served = "";
     for (let i = 0; i < 120 && !ok; i++) {
       await new Promise((r) => setTimeout(r, 500));
       try {
         const res = await fetch(`http://localhost:${port}/`);
-        ok = res.status === 200 && (await res.text()).includes("Smoke Site");
+        served = await res.text();
+        ok = res.status === 200 && served.includes("Smoke Site");
       } catch {
         // not up yet
       }
     }
     if (!ok) throw new Error("cloudhal dev did not serve the site");
-    console.log("✓ cloudhal dev serves the site");
+    // Dev writes each stylesheet into the page, named by its file.
+    if (!/<style data-vite-dev-id="[^"]*\/styles\/platform\.css"/.test(served))
+      throw new Error("cloudhal dev serves the site without the platform's styles");
+    console.log("✓ cloudhal dev serves the site with its styles");
   } finally {
     try {
       if (dev.pid) process.kill(-dev.pid, "SIGTERM");
