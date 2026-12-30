@@ -43,7 +43,7 @@ import { mediaOnTarget } from "../sync-plan.ts";
 import { distinct, isBodyRef, isCount, isHash, isId, isRecord, listOf } from "./check.ts";
 import type { ImportContext } from "./context.ts";
 import { type OpenImport, runImportBatch } from "./state.ts";
-import { type BodyRow, MISSING_NAMES, type MissingAnswer, type ObjectsUpload } from "./types.ts";
+import type { BodyRow, MissingAnswer, ObjectsUpload } from "./types.ts";
 
 interface CheckedBody {
   readonly ref: TreeRef;
@@ -219,7 +219,7 @@ export async function missingObjects(
   query: unknown,
 ): Promise<MissingAnswer> {
   const q = isRecord(query) ? query : {};
-  const max = MISSING_NAMES;
+  const max = ctx.limits.refs;
   const bodies = listOf(q.bodies, { what: "bodies", max, is: isBodyRef });
   const buckets = listOf(q.buckets, { what: "buckets", max, is: isHash });
   const snapshots = listOf(q.snapshots, { what: "snapshots", max, is: isId });

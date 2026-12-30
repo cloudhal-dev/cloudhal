@@ -280,7 +280,7 @@ function racesSuite(label: string, factory: StoreFactory): void {
           await to.store.updateSite({
             ...site,
             collections: { ...others, events: { ...events, fields } },
-          } as Site);
+          } as unknown as Site);
         }, "commit"),
       );
       await expect(run).rejects.toMatchObject({ code: "site_changed" });
@@ -295,7 +295,7 @@ function racesSuite(label: string, factory: StoreFactory): void {
       await from.store.updateSite({
         ...site,
         collections: { ...others, events: { ...events, fields } },
-      } as Site);
+      } as unknown as Site);
       let id = "";
       const run = replace(
         siteId,

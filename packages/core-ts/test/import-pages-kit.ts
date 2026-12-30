@@ -14,8 +14,8 @@ import {
   siteImports,
 } from "../src/import-pages/index.ts";
 import { readNodeBody } from "../src/node-bodies.ts";
-import { seedStarterSite } from "../src/seed.ts";
 import { FIELDS_SUPPORTED } from "../src/references/definitions.ts";
+import { seedStarterSite } from "../src/seed.ts";
 import { SiteGraphStore } from "../src/store.ts";
 import { exportSite, importSite, type StoragePair } from "../src/sync.ts";
 import { putMedia } from "./export-pages-kit.ts";
@@ -83,6 +83,8 @@ export interface PushOptions extends PushPagesOptions {
   readonly server?: Partial<SiteImportsOptions>;
   readonly before?: (call: ImportCall, args: readonly unknown[]) => unknown;
   readonly after?: (call: ImportCall, args: readonly unknown[]) => unknown;
+  /** The server's side, instead of one made here. */
+  readonly imports?: ImportRequests;
   /** The target's store as its admin Worker has it, when a test races it. */
   readonly over?: StoragePair;
   /** Run ahead of every page read of the target. */
@@ -96,7 +98,8 @@ export async function pushTarget(
   o: PushOptions = {},
 ): Promise<PushTarget> {
   const limits = o.limits ?? SMALL_PUSH;
-  const imports = siteImports(o.over ?? to, siteId, { fieldTypes: to.store.fieldTypes, limits, ...o.server });
+  const server = { fieldTypes: to.store.fieldTypes, limits, ...o.server };
+  const imports = o.imports ?? siteImports(o.over ?? to, siteId, server);
   const pages = sitePages(to, siteId, { limits });
   const on =
     <T>(read: (q?: PageQuery) => Promise<ExportPage<T>>) =>

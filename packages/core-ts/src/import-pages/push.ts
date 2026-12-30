@@ -42,7 +42,6 @@ import {
   type ImportRequests,
   type ImportResult,
   MAX_STAGED_NODES,
-  MISSING_NAMES,
 } from "./types.ts";
 
 export interface PushSource {
@@ -201,7 +200,7 @@ class PushedHistory {
 
   async #lacking(writes: readonly BucketWrite[]): Promise<BucketWrite[]> {
     const missing = new Set<string>();
-    for (const some of chunked(writes, MISSING_NAMES)) {
+    for (const some of chunked(writes, this.#limits.refs)) {
       const buckets = some.map((w) => w.hash);
       for (const h of (await this.#imports.missing(this.#id, { buckets })).buckets) missing.add(h);
     }
@@ -226,7 +225,7 @@ class PushedHistory {
     const missing: TreeRef[] = [];
     let ask = [...refs.values()].sort((a, b) => (a[3] < b[3] ? -1 : 1));
     while (ask.length > 0) {
-      const bodies = ask.slice(0, MISSING_NAMES);
+      const bodies = ask.slice(0, this.#limits.refs);
       const answer = await this.#imports.missing(this.#id, { bodies });
       const [lacks, left] = [new Set(answer.bodies), new Set(answer.left)];
       if (left.size >= bodies.length) throw new Error("the deployment looked at no body");
@@ -294,7 +293,7 @@ async function historyToPush(p: Push, id: string): Promise<ImportRow[]> {
   const write = new Set<string>();
   const { published } = p.nodes;
   const ids = p.rows.map((r) => r.id);
-  for (const snapshots of chunked(ids, MISSING_NAMES)) {
+  for (const snapshots of chunked(ids, p.limits.refs)) {
     const { snapshots: missing, folded } = await imports.missing(id, { snapshots });
     for (const s of missing) write.add(s);
     if (published && folded.includes(published)) write.add(published);

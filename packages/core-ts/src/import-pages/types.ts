@@ -28,9 +28,6 @@ export const MAX_STAGED_NODES = 10_000;
 /** Takedowns one import carries; each costs the commit a delete. */
 export const MAX_STAGED_TAKEDOWNS = 300;
 
-/** Hashes and snapshot ids of one `missing`: they are small, unlike the bodies it reads. */
-export const MISSING_NAMES = 2_000;
-
 export type ImportMode = "bootstrap" | "replace";
 
 export interface ImportStarted {
