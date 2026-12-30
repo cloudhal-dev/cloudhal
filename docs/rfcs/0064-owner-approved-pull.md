@@ -1,6 +1,6 @@
 # RFC-0064: `cloudhal pull` with the Owner's approval
 
-- Status: Draft. The open questions wait for the owner.
+- Status: Accepted (2026-12-30, by Halil, with the recommended answer to each of the five questions). See ADR-0063. Not built yet.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-30
 - Issue: #998
 - Related: RFC-0005 (roles, I1, I7, I15), RFC-0044 (OAuth for agents), RFC-0048 (upload links), RFC-0060 (fresh sign-in, passkeys), RFC-0061 / ADR-0062 (audit channel), RFC-0063 (paged pull and push), [deploy-button.md](../guides/deploy-button.md)
@@ -142,7 +142,7 @@ Today a fresh clone has no local site, so `cloudhal deploy` stops there. After a
 | Someone sends the Owner an approval link | If approved, the code goes to the Owner's own computer, not to the sender |
 | Another program on the Owner's computer takes the port | It gets the code but has no `verifier` |
 | A program on that computer starts its own pull and the Owner approves | It gets the copy. The page therefore says to approve only a pull you just started |
-| An agent that drives the Owner's signed-in browser | It could approve within 15 minutes of a sign-in. Agent keys and consent have the same gap today (RFC-0060); question 3 is about closing it here |
+| An agent that drives the Owner's signed-in browser | It could approve within 15 minutes of a sign-in. Agent keys and consent have the same gap today (RFC-0060); accepted for this version (question 3) |
 
 No new scope, and no change for agents. `threat-model.md` gets a row for the export token.
 
@@ -154,10 +154,12 @@ No new scope, and no change for agents. `threat-model.md` gets a row for the exp
 4. CLI: asking, the loopback listener, `--approve`, the deploy-button guide.
 5. A real pull from a Workers Builds site, compared by node, snapshot and media counts.
 
-## Open questions
+## Open questions, answered
 
-1. **Who may approve: only the Owner, or Administrators too?** Recommended: only the Owner. A copy holds every draft and the full history, and widening it later is easy.
-2. **How long may the token live?** Recommended: 1 hour. Shorter breaks large sites on slow lines; longer helps only a thief.
-3. **Is a sign-in from the last 15 minutes enough, or must the Owner confirm with a passkey every time?** Recommended: 15 minutes, the rule for agent keys and member roles. A passkey each time is safer, but Owners without one would need another way.
-4. **What about a computer without a browser (SSH)?** Recommended: not in this version. Run the pull on your own computer, then move the archive. Showing a code to paste would bring part of the phishing risk back.
-5. **Should `push` follow the same way later?** Recommended: decide separately. It replaces a live site, so it needs its own RFC.
+Halil took the recommended answer to all five on 2026-12-30.
+
+1. **Who may approve?** Only the Owner. A copy holds every draft and the full history, and widening it later is easy.
+2. **How long does the token live?** 1 hour. Shorter breaks large sites on slow lines; longer helps only a thief.
+3. **Is a sign-in from the last 15 minutes enough?** Yes, the rule for agent keys and member roles. A passkey each time would be safer, but Owners without one would need another way.
+4. **What about a computer without a browser (SSH)?** Not in this version. Run the pull on your own computer, then move the archive. Showing a code to paste would bring part of the phishing risk back.
+5. **Does `push` follow the same way?** Decided separately. It replaces a live site, so it needs its own RFC.
