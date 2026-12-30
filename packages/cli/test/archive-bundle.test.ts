@@ -4,9 +4,16 @@
  * `--latest-only`, the archive's date and file name, the local media reader, and every refusal of
  * the reassembly. The store-backed command is in export-cli.test.ts.
  */
-import type { BundleMedia, BundlePurge, NodeRow, SiteBundle, SnapshotRow } from "@cloudhal/core-ts";
+import type {
+  BundleMedia,
+  BundlePurge,
+  NodeRow,
+  SiteBundle,
+  SnapshotRow,
+  SnapshotTreeRow,
+} from "@cloudhal/core-ts";
 import { MemoryBlobStore } from "@cloudhal/storage";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type ArchiveContent,
   type ArchiveMediaSource,
@@ -19,7 +26,9 @@ import {
   bundleMedia,
   bundleToArchive,
   contentCreatedAt,
+  freshRefs,
   latestOnly,
+  rowRefs,
 } from "../src/commands/archive-bundle.ts";
 import { bundleFromArchive } from "../src/commands/archive-reassemble.ts";
 import { archiveFileName, localMediaReader } from "../src/commands/export.ts";
@@ -241,6 +250,79 @@ describe("bundleMedia (exportSite's rule)", () => {
       ].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1)),
     );
     expect(bundleMedia({ nodes: [], snapshots: [], blobs: {} }, new Set())).toBeUndefined();
+  });
+});
+
+describe("the refs of a history of trees (#980)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Snapshots of `size.buckets` one-ref buckets, each with another version of one asset. */
+  function history(size: { snapshots: number; buckets: number }) {
+    const blobs: Record<string, string> = {};
+    const buckets: Record<string, string> = {};
+    const entry = (bucket: number, version: number) => {
+      const id = `asset_${String(bucket).padStart(8, "0")}`;
+      const text = asset(id, sha256(utf8(id)), { type: `image/v${version}` });
+      blobs[sha256(utf8(text))] = text;
+      const ref = [id, "asset", version, sha256(utf8(text)), text.length];
+      const record = JSON.stringify({ refs: [ref], v: 1 });
+      buckets[sha256(utf8(record))] = record;
+      const key = bucket.toString(16).padStart(2, "0");
+      return [key, sha256(utf8(record)), 1, text.length, 1];
+    };
+    const entries = Array.from({ length: size.buckets }, (_, b) => entry(b, 0));
+    const snapshots: SnapshotTreeRow[] = [];
+    for (let i = 0; i < size.snapshots; i++) {
+      // Now and then back to a version, and so a record, of an earlier snapshot.
+      const bucket = i % 7;
+      entries[bucket] = entry(bucket, i % 3);
+      const tree = JSON.stringify({ buckets: entries, v: "tree/1" });
+      snapshots.push({
+        ...snapshot(`snap_${String(i).padStart(8, "0")}`, [], i % 60),
+        root: sha256(utf8(tree)),
+        tree,
+        node_count: size.buckets,
+        body_bytes: 0,
+      });
+    }
+    return { nodes: [], snapshots, blobs, buckets };
+  }
+
+  it("are read once for each record, at two sizes, and media is what it was", () => {
+    for (const size of [
+      { snapshots: 20, buckets: 30 },
+      { snapshots: 60, buckets: 90 },
+    ]) {
+      const rows = history(size);
+      const records = Object.keys(rows.buckets).length;
+      const all = rows.snapshots.map((s) => rowRefs(s, rows.buckets) ?? []);
+      // The last ref to an asset wins, over every ref of every snapshot.
+      const media = new Map<string, BundleMedia>();
+      for (const { hash } of all.flat()) {
+        const a = JSON.parse(rows.blobs[hash] as string) as BundleMedia;
+        media.set(a.sha256, { sha256: a.sha256, bytes: a.bytes, mediaType: a.mediaType });
+      }
+      const want = [...media.values()].sort((x, y) => (x.sha256 < y.sha256 ? -1 : 1));
+      expect(bundleMedia(rows, new Set())).toEqual(want);
+
+      const parse = vi.spyOn(JSON, "parse");
+      const fresh = [...freshRefs(rows.snapshots, rows.buckets)].map((refs) => refs ?? []);
+      expect(parse.mock.calls.length).toBe(records + size.snapshots);
+      parse.mockRestore();
+      expect(fresh.flat()).toHaveLength(records);
+      expect(all.flat()).toHaveLength(size.snapshots * size.buckets);
+      const hashes = (refs: readonly { hash: string }[]) => new Set(refs.map((r) => r.hash));
+      expect(hashes(fresh.flat())).toEqual(hashes(all.flat()));
+    }
+  });
+
+  it("a row that does not read is undefined, and the rows after it still read", () => {
+    const rows = history({ snapshots: 5, buckets: 9 });
+    const last = rows.snapshots[4] as SnapshotTreeRow;
+    const own = (JSON.parse(last.tree as string) as { buckets: string[][] }).buckets[4]?.[1];
+    const { [own as string]: _, ...buckets } = rows.buckets;
+    const read = [...freshRefs([last, ...rows.snapshots.slice(0, 4)], buckets)];
+    expect(read.map((refs) => refs?.length)).toEqual([undefined, 9, 1, 1, 0]);
   });
 });
 

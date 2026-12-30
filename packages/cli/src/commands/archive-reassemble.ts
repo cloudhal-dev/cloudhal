@@ -42,11 +42,11 @@ import {
   BUCKET_FIELDS,
   bundleMedia,
   type FieldType,
+  freshRefs,
   isRecord,
   NODE_FIELDS,
   PROJECT_FIELDS,
   PURGE_FIELDS,
-  rowRefs,
   SNAPSHOT_FIELDS,
   SNAPSHOT_V2_FIELDS,
   snapshotRefs,
@@ -281,9 +281,9 @@ function needed(draft: Draft): Map<string, BundleMedia> {
   const siteId = draft.manifest.siteId;
   if (!draft.nodes.some((n) => n.kind === "site" && n.id === siteId))
     throw new Error(`nodes: the archive has no site node for ${siteId}`);
-  for (const [i, row] of draft.snapshots.entries()) {
-    const at = draft.at[i] as string;
-    const refs = rowRefs(row, draft.buckets);
+  const fresh = freshRefs(draft.snapshots, draft.buckets);
+  for (const at of draft.at) {
+    const refs = fresh.next().value;
     if (!refs) throw new Error(`${at}: its tree does not read from the archive's buckets`);
     for (const ref of refs) {
       if (!Object.hasOwn(draft.blobs, ref.hash))

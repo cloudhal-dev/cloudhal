@@ -13,8 +13,8 @@
  *   the records travel once in `buckets/NNNN.ndjson`; a row's refs come from its tree (`rowRefs`).
  *
  * Known limitation: `exportSite` returns a whole bundle, so the graph rows and the blob texts are
- * held in memory. `importSite`'s single atomic batch already bounds a site to about 1000 nodes;
- * snapshots are not bounded that way. Only the media bytes stream.
+ * held in memory; the snapshots' refs are not, they are read a tree record at a time
+ * (`freshRefs`). Only the media bytes stream.
  */
 import type { Asset } from "@cloudhal/core-contracts";
 import {
@@ -22,6 +22,7 @@ import {
   type BundlePurge,
   bundleRecords,
   bundleRowRefs,
+  freshRowReader,
   manifestOf,
   SITE_BUNDLE_FORMAT_V2,
   type SiteBundle,
@@ -164,6 +165,28 @@ export function rowRefs(
   }
 }
 
+/**
+ * For each of `rows` in the order given, its refs as `rowRefs` has them, less those in tree records
+ * a row before it reached. Snapshots share most records, so whoever looks at every ref of a history
+ * reads each of them once this way, not once per snapshot.
+ */
+export function* freshRefs(
+  rows: Iterable<SnapshotRow | SnapshotTreeRow>,
+  buckets: Readonly<Record<string, string>> | undefined,
+): Generator<readonly SnapshotRef[] | undefined> {
+  const read = freshRowReader(bundleRecords(buckets ?? {}));
+  for (const row of rows) {
+    let refs: readonly SnapshotRef[] | undefined;
+    try {
+      const inline = typeof (row as Partial<SnapshotTreeRow>).tree !== "string";
+      refs = inline ? snapshotRefs(row.body) : read(row);
+    } catch {
+      refs = undefined;
+    }
+    yield refs;
+  }
+}
+
 /** The records the trees of `snapshots` reach, from `buckets` (missing ones left out). */
 function reachedBuckets(
   snapshots: readonly SnapshotTreeRow[],
@@ -204,7 +227,8 @@ export function siteFacts(bundle: Pick<SiteBundle, "siteId" | "nodes">): {
  * `bundle.media` as `exportSite` builds it (core-ts sync.ts): the blob assets of the current nodes
  * (in id order), then of each snapshot (in bundle order, refs in body order, bodies from `blobs`),
  * the last one seen for a hash winning; taken-down content left out; sorted by hash; undefined
- * when there is none. Keep the two in step: export-cli.test.ts compares them.
+ * when there is none. Read backwards here, so the first one seen wins. Keep the two in step:
+ * export-cli.test.ts compares them.
  */
 export function bundleMedia(
   rows: BundleRows,
@@ -213,15 +237,15 @@ export function bundleMedia(
   const media = new Map<string, BundleMedia>();
   const add = (body: string) => {
     const a = JSON.parse(body) as Asset;
-    if (a.storage?.kind === "blob" && !purged.has(a.sha256))
+    if (a.storage?.kind === "blob" && !purged.has(a.sha256) && !media.has(a.sha256))
       media.set(a.sha256, { sha256: a.sha256, bytes: a.bytes, mediaType: a.mediaType });
   };
-  for (const n of rows.nodes) if (n.kind === "asset") add(n.body);
-  for (const snap of rows.snapshots)
-    for (const ref of rowRefs(snap, rows.buckets) ?? []) {
+  for (const refs of freshRefs([...rows.snapshots].reverse(), rows.buckets))
+    for (const ref of [...(refs ?? [])].reverse()) {
       const text = Object.hasOwn(rows.blobs, ref.hash) ? rows.blobs[ref.hash] : undefined;
       if (ref.kind === "asset" && text) add(text);
     }
+  for (const n of [...rows.nodes].reverse()) if (n.kind === "asset") add(n.body);
   if (media.size === 0) return undefined;
   return [...media.values()].sort((a, b) => byCodeUnit(a.sha256, b.sha256));
 }
@@ -320,8 +344,9 @@ export function latestOnly(bundle: SiteBundle, latestId?: string): SiteBundle {
 /** Archives are self-contained: every snapshot ref has its body in the bundle's blobs. */
 function assertSelfContained(bundle: SiteBundle): void {
   const buckets = bundle.format === SITE_BUNDLE_FORMAT_V2 ? bundle.buckets : undefined;
+  const fresh = freshRefs(bundle.snapshots, buckets);
   for (const snap of bundle.snapshots) {
-    const refs = rowRefs(snap, buckets);
+    const refs = fresh.next().value;
     if (!refs) throw new Error(`snapshot ${snap.id}: its body is not a snapshot`);
     for (const ref of refs)
       if (!Object.hasOwn(bundle.blobs, ref.hash))
