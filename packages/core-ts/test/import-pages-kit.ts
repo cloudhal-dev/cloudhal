@@ -83,6 +83,8 @@ export interface PushOptions extends PushPagesOptions {
   readonly server?: Partial<SiteImportsOptions>;
   readonly before?: (call: ImportCall, args: readonly unknown[]) => unknown;
   readonly after?: (call: ImportCall, args: readonly unknown[]) => unknown;
+  /** The target's store as its admin Worker has it, when a test races it. */
+  readonly over?: StoragePair;
   /** Run ahead of every page read of the target. */
   readonly reading?: (query?: PageQuery) => unknown;
 }
@@ -94,7 +96,7 @@ export async function pushTarget(
   o: PushOptions = {},
 ): Promise<PushTarget> {
   const limits = o.limits ?? SMALL_PUSH;
-  const imports = siteImports(to, siteId, { fieldTypes: to.store.fieldTypes, limits, ...o.server });
+  const imports = siteImports(o.over ?? to, siteId, { fieldTypes: to.store.fieldTypes, limits, ...o.server });
   const pages = sitePages(to, siteId, { limits });
   const on =
     <T>(read: (q?: PageQuery) => Promise<ExportPage<T>>) =>

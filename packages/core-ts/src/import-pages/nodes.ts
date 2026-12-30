@@ -106,12 +106,13 @@ export async function stagedSite(ctx: ImportContext): Promise<NodeRow | undefine
 
 /**
  * The target's site node, unless more than its publish pointer changed since the import read it;
- * `definitions` are those the staged entries were read with.
+ * `definitions` are those the staged entries were read with. `writes`: the import writes the node.
  */
 export async function followedSite(
   ctx: ImportContext,
   plan: ImportPlanState,
   own: NodeRow | undefined,
+  writes = plan.siteStaged === true,
 ): Promise<void> {
   const { siteId } = ctx;
   if (own?.hash === plan.site?.hash) return;
@@ -121,7 +122,7 @@ export async function followedSite(
   const kept =
     own &&
     plan.site &&
-    !plan.siteStaged &&
+    !writes &&
     plan.definitions === (await definitionsKey(JSON.parse(own.body) as Site));
   if (!kept) throw new SiteChangedError(siteId, [siteId]);
 }
@@ -141,7 +142,7 @@ async function pageSite(
 ): Promise<PageSite> {
   const { siteId } = ctx;
   const own = await targetSite(ctx);
-  await followedSite(ctx, open.plan, own);
+  await followedSite(ctx, open.plan, own, sent !== undefined || open.plan.siteStaged);
   if (sent) {
     if (!sent.node) throw new Error("an import cannot delete its site");
     if (sent.base !== (open.plan.site?.hash ?? null)) throw new SiteChangedError(siteId, [siteId]);

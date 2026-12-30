@@ -43,6 +43,8 @@ export interface OpenImport {
   readonly siteId: string;
   readonly id: string;
   readonly mode: ImportMode;
+  /** Before the import looked for its first body: what `gcGuard` counts from. */
+  readonly startedAt: Date;
   readonly plan: ImportPlanState;
   /** `plan` as stored: a batch that changes it does so only over this text. */
   readonly planText: string | null;
@@ -88,13 +90,14 @@ type Row = {
   state: string;
   plan: string | null;
   result: string | null;
+  created_at: string;
   lease_token: string | null;
   lease_until: string | null;
 };
 
 async function readRow(sql: SqlDriver, siteId: string): Promise<Row | undefined> {
   return sql.get<Row>(
-    `SELECT i.id, i.mode, i.state, i.plan, i.result, g.lease_token, g.lease_until
+    `SELECT i.id, i.mode, i.state, i.plan, i.result, i.created_at, g.lease_token, g.lease_until
 FROM site_imports i LEFT JOIN gc_state g ON g.site_id = i.site_id WHERE i.site_id = ?`,
     [siteId],
   );
@@ -126,11 +129,12 @@ export async function readImport(
     return { result: JSON.parse(row.result) as ImportResult, plan: planOf(row.plan) };
   const refused = refusal(siteId, id, row, now);
   if (refused) throw refused;
-  const { mode, plan } = row as Row;
+  const { mode, plan, created_at } = row as Row;
   return {
     siteId,
     id,
     mode,
+    startedAt: new Date(created_at),
     plan: planOf(plan) ?? {},
     planText: plan,
   };

@@ -192,12 +192,11 @@ async function missingBodies(ctx: ImportContext, open: OpenImport, asked: readon
       ctx.target.fieldTypes,
     );
   }
-  const now = ctx.now();
-  await runImportBatch(to.sql, { open, now }, [
+  await runImportBatch(to.sql, { open, now: ctx.now() }, [
     ...gcGuard(
       siteId,
       held.map((r) => r[3]),
-      new Date(now),
+      open.startedAt,
     ),
     ...(held.length > 0 ? [insertBodies(siteId, held)] : []),
   ]);
@@ -385,8 +384,10 @@ export async function putObjects(
   await runImportBatch(to.sql, { open, now, plan }, [
     ...gcGuard(
       siteId,
-      bodies.map((b) => b.ref[3]),
-      new Date(now),
+      // Those the records name too: a sweep that was asleep may have taken one since it was looked
+      // at. From here on the records hold them.
+      [...bodies.map((b) => b.ref[3]), ...refs.map((r) => r[3])],
+      open.startedAt,
     ),
     ...(bodies.length > 0
       ? [
