@@ -61,6 +61,24 @@ describe("an overloaded D1 (#984)", () => {
     expect(await marks()).toEqual([]);
   });
 
+  it("a snapshot that lost a race and is refused the recorder stops there", async () => {
+    let raced = false;
+    const racing = new SiteGraphStore({
+      sql: tapped(sql, async (name, q) => {
+        if (raced || name !== "batch" || !q.startsWith("INSERT INTO snapshots (")) return;
+        raced = true;
+        await store.createSnapshot(siteId, { actor: person, reason: "manual" });
+      }),
+      blobs: store.blobs,
+      snapshotWaits: waits,
+    });
+    refuses = (q) => /INTO snapshot_recorder/.test(q);
+    const take = racing.createSnapshot(siteId, { actor: person, reason: "manual" });
+    await expect(take).rejects.toThrow("overloaded");
+    expect(sent).toBe(1);
+    expect(slept).toEqual([]);
+  });
+
   it("another error of the snapshot is still thrown", async () => {
     const broken = () => Promise.reject(new Error("no such table: snapshots"));
     await expect(snapshotOrPending(broken)).rejects.toThrow("no such table");
