@@ -205,7 +205,7 @@ An archive holds the site's graph, snapshots, media and takedown ledger, never u
 
 Static builds get the site's Content-Security-Policy in `dist/_headers`. [docs/guides/cloudflare-hardening.md](../../docs/guides/cloudflare-hardening.md) covers costs, how to measure Smart Placement, and a WAF baseline for custom domains: the Free Managed Ruleset and one Free rate limiting rule.
 
-After that the deployment is the source of truth — agents edit it there. `cloudhal push` refuses to overwrite content that changed remotely; `cloudhal pull` brings it home. `--dry-run` bundles both Workers with the real wrangler without an account.
+After that the deployment is the source of truth — agents edit it there. `cloudhal push` refuses to overwrite content that changed remotely; `cloudhal pull` brings it home, a large site in pages; if it breaks off, nothing local has changed and you run it again. `--dry-run` bundles both Workers with the real wrangler without an account.
 
 Publishing and rollback never rebuild anything: the site Worker follows the published snapshot pointer and the admin Worker purges its cache. Preview links (`?cloudhal-preview=…`) show drafts on the real site.
 
