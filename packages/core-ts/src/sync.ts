@@ -18,7 +18,7 @@
  * its tree on import (`sync-import-trees.ts`); `sync-bundle-trees.ts` reads a bundle's records.
  */
 
-import type { Asset, NodeRef } from "@cloudhal/core-contracts";
+import type { Asset } from "@cloudhal/core-contracts";
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
 import { mediaBlobKey } from "./assets.ts";
 import { GcInProgressError, gcConflict, InvariantError } from "./errors.ts";
@@ -39,11 +39,14 @@ import {
   type SiteBundleV1,
   type SiteBundleV2,
   type SnapshotRow,
+  type SnapshotTreeRow,
   type StoragePair,
 } from "./sync-bundle.ts";
 import {
   bundleV1Row,
+  freshRefs,
   readSnapshotRows,
+  type StoredTrees,
   storedTrees,
   treeSnapshotRows,
 } from "./sync-export-trees.ts";
@@ -84,11 +87,12 @@ export interface ExportSiteOptions {
 async function readBodies(
   from: StoragePair,
   siteId: string,
-  refs: ReadonlyMap<string, readonly NodeRef[]>,
+  history: { rows: readonly SnapshotTreeRow[]; stored: StoredTrees },
   skip: ExportSiteOptions["skipBlobs"],
 ): Promise<Record<string, string>> {
   const hashes = new Set<string>();
-  for (const list of refs.values()) for (const n of list) hashes.add(n.hash);
+  for (const refs of freshRefs(history.rows, history.stored))
+    for (const n of refs) hashes.add(n.hash);
   const blobs: Record<string, string> = {};
   const decoder = new TextDecoder();
   for (const hash of [...hashes].sort()) {
@@ -98,6 +102,42 @@ async function readBodies(
     blobs[hash] = decoder.decode(data);
   }
   return blobs;
+}
+
+/**
+ * The media of the blob assets in the current nodes and in every snapshot, minus taken-down
+ * content. Where two versions of an asset name one content differently, the newest snapshot's
+ * entry counts, so this reads from there back and keeps the first entry it meets.
+ */
+async function bundleMedia(
+  from: StoragePair,
+  siteId: string,
+  history: { rows: readonly SnapshotTreeRow[]; stored: StoredTrees },
+  site: {
+    nodes: readonly NodeRow[];
+    blobs: Readonly<Record<string, string>>;
+    purged: ReadonlySet<string>;
+  },
+): Promise<BundleMedia[]> {
+  // packages/cli/src/commands/archive-bundle.ts bundleMedia rebuilds this from an archive; keep
+  // the two in step (export-cli.test.ts compares them). `restoreBundle` shares `blobMedia`.
+  const media = new Map<string, BundleMedia>();
+  const addAsset = (body: string) => {
+    const m = blobMedia(JSON.parse(body) as Asset);
+    if (m && !site.purged.has(m.sha256) && !media.has(m.sha256)) media.set(m.sha256, m);
+  };
+  const read = new Set<string>();
+  for (const refs of freshRefs([...history.rows].reverse(), history.stored))
+    for (const n of refs.reverse()) {
+      if (n.kind !== "asset" || read.has(n.hash)) continue;
+      read.add(n.hash);
+      const text =
+        site.blobs[n.hash] ??
+        new TextDecoder().decode((await readNodeBody(from.blobs, siteId, n.hash)) ?? undefined);
+      if (text) addAsset(text);
+    }
+  for (const n of [...site.nodes].reverse()) if (n.kind === "asset") addAsset(n.body);
+  return [...media.values()].sort((a, b) => a.sha256.localeCompare(b.sha256));
 }
 
 /**
@@ -140,33 +180,18 @@ export async function exportSite(
     : undefined;
   const rows = await readSnapshotRows(from.sql, siteId);
   const stored = await storedTrees(from.sql, siteId, rows);
-  const refs = stored.refs;
+  const history = { rows, stored };
   // `@1` carries each row's v1 body: a header-only row's `nodes` come from its tree (#685).
-  const snapshots: SnapshotRow[] = v2 ? rows : rows.map((r) => bundleV1Row(r, refs.get(r.id)));
-  const blobs = await readBodies(from, siteId, refs, options.skipBlobs);
-  // Media: blob assets of the current nodes and of every snapshot, minus taken-down content.
+  const snapshots: SnapshotRow[] = v2 ? rows : rows.map((r) => bundleV1Row(r, stored));
+  const blobs = await readBodies(from, siteId, history, options.skipBlobs);
   const purgedRows = await siteTakedowns(from.sql, siteId);
-  const purged = new Set(purgedRows.map((r) => r.sha256));
-  // packages/cli/src/commands/archive-bundle.ts bundleMedia rebuilds this from an archive; keep
-  // the two in step (export-cli.test.ts compares them). `restoreBundle` shares `blobMedia`.
-  const media = new Map<string, BundleMedia>();
-  const addAsset = (body: string) => {
-    const m = blobMedia(JSON.parse(body) as Asset);
-    if (m && !purged.has(m.sha256)) media.set(m.sha256, m);
-  };
-  for (const n of nodes) if (n.kind === "asset") addAsset(n.body);
-  for (const snap of snapshots)
-    for (const n of refs.get(snap.id) ?? [])
-      if (n.kind === "asset") {
-        const text =
-          blobs[n.hash] ??
-          new TextDecoder().decode((await readNodeBody(from.blobs, siteId, n.hash)) ?? undefined);
-        if (text) addAsset(text);
-      }
+  const media = await bundleMedia(from, siteId, history, {
+    nodes,
+    blobs,
+    purged: new Set(purgedRows.map((r) => r.sha256)),
+  });
   const rest = {
-    ...(media.size > 0
-      ? { media: [...media.values()].sort((a, b) => a.sha256.localeCompare(b.sha256)) }
-      : {}),
+    ...(media.length > 0 ? { media } : {}),
     ...(purgedRows.length > 0 ? { purged: purgedRows } : {}),
   };
   const head = { siteId, ...(project ? { project } : {}), nodes };
