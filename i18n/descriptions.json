@@ -4080,6 +4080,15 @@
   "tools.siteBuild": {
     "en": "Build public site"
   },
+  "tools.exportApprove": {
+    "en": "Approve a copy of the site"
+  },
+  "tools.exportStart": {
+    "en": "Start copying the site"
+  },
+  "tools.exportEnd": {
+    "en": "End the copy of the site"
+  },
   "tools.list_sites": {
     "en": "List sites"
   },
@@ -11241,6 +11250,96 @@
   },
   "connectedAgents.setup.unavailable": {
     "en": "Neither way an app can identify itself is on here (metadata documents and dynamic registration). Ask this server's operator, or use an agent key."
+  },
+  "exportApproval.title": {
+    "en": "Approve a copy"
+  },
+  "exportApproval.description": {
+    "en": "The command cloudhal pull asks to copy {site} to this computer."
+  },
+  "exportApproval.holds.title": {
+    "en": "What the copy holds"
+  },
+  "exportApproval.holds.content": {
+    "en": "Every page and entry, drafts included"
+  },
+  "exportApproval.holds.history": {
+    "en": "The whole edit history, with the names of the people who made changes"
+  },
+  "exportApproval.holds.media": {
+    "en": "Media files"
+  },
+  "exportApproval.holds.takedowns": {
+    "en": "The list of content that was taken down"
+  },
+  "exportApproval.holds.leaves": {
+    "en": "It leaves out accounts, agent keys, secrets, reader comments, analytics, schedules, approvals and the activity log."
+  },
+  "exportApproval.check": {
+    "en": "Approve only if you just ran cloudhal pull on this computer. The command can read this site for up to an hour. It can't change anything."
+  },
+  "exportApproval.approve": {
+    "en": "Approve"
+  },
+  "exportApproval.failed": {
+    "en": "Couldn't approve the copy"
+  },
+  "exportApproval.sent.title": {
+    "en": "Approved"
+  },
+  "exportApproval.sent.description": {
+    "en": "The command goes on in your terminal. You can close this tab."
+  },
+  "exportApproval.cancelled.title": {
+    "en": "Cancelled"
+  },
+  "exportApproval.cancelled.description": {
+    "en": "Nothing was copied. You can close this tab."
+  },
+  "exportApproval.invalid.title": {
+    "en": "This address doesn't work"
+  },
+  "exportApproval.invalid.description": {
+    "en": "Part of it is missing or was changed. Run the command again and open the address it prints."
+  },
+  "exportApproval.unavailable.title": {
+    "en": "This server doesn't take approvals"
+  },
+  "exportApproval.unavailable.description": {
+    "en": "They work on a deployed site with a current version of Cloudhal."
+  },
+  "exportApproval.notOwner.title": {
+    "en": "Only the Owner can approve a copy"
+  },
+  "exportApproval.notOwner.description": {
+    "en": "Ask the Owner to run the command, or sign in as the Owner."
+  },
+  "exportApproval.running.title": {
+    "en": "Copy in progress"
+  },
+  "exportApproval.running.description": {
+    "en": "You approved a copy of this site for cloudhal pull."
+  },
+  "exportApproval.running.waiting": {
+    "en": "Waiting for the command"
+  },
+  "exportApproval.running.reading": {
+    "en": "The command is reading the site"
+  },
+  "exportApproval.running.times": {
+    "en": "Approved {start}, ends {end} at the latest"
+  },
+  "exportApproval.running.stop": {
+    "en": "Stop"
+  },
+  "exportApproval.running.stopped": {
+    "en": "The copy was stopped"
+  },
+  "exportApproval.running.confirm.title": {
+    "en": "Stop this copy?"
+  },
+  "exportApproval.running.confirm.description": {
+    "en": "The command can't read the site any more. What it has already read stays on that computer."
   },
   "fields.types.text": {
     "en": "Text"

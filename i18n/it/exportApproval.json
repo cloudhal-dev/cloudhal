@@ -1,0 +1,48 @@
+{
+  "title": "Approva una copia",
+  "description": "Il comando cloudhal pull chiede di copiare {site} su questo computer.",
+  "holds": {
+    "title": "Cosa contiene la copia",
+    "content": "Tutte le pagine e le voci, bozze comprese",
+    "history": "Tutta la cronologia delle modifiche, con i nomi di chi le ha fatte",
+    "media": "File multimediali",
+    "takedowns": "L’elenco dei contenuti rimossi",
+    "leaves": "Non include account, chiavi degli agenti, segreti, commenti dei lettori, statistiche, programmazioni, approvazioni e registro attività."
+  },
+  "check": "Approva solo se hai appena eseguito cloudhal pull su questo computer. Il comando può leggere questo sito per un’ora al massimo. Non può modificare nulla.",
+  "approve": "Approva",
+  "failed": "Impossibile approvare la copia",
+  "sent": {
+    "title": "Approvato",
+    "description": "Il comando continua nel terminale. Puoi chiudere questa scheda."
+  },
+  "cancelled": {
+    "title": "Annullato",
+    "description": "Non è stato copiato nulla. Puoi chiudere questa scheda."
+  },
+  "invalid": {
+    "title": "Questo indirizzo non funziona",
+    "description": "Una parte manca o è stata modificata. Esegui di nuovo il comando e apri l’indirizzo che mostra."
+  },
+  "unavailable": {
+    "title": "Questo server non accetta approvazioni",
+    "description": "Funzionano su un sito distribuito con una versione aggiornata di Cloudhal."
+  },
+  "notOwner": {
+    "title": "Solo il Proprietario può approvare una copia",
+    "description": "Chiedi al Proprietario di eseguire il comando, oppure accedi come Proprietario."
+  },
+  "running": {
+    "title": "Copia in corso",
+    "description": "Hai approvato una copia di questo sito per cloudhal pull.",
+    "waiting": "In attesa del comando",
+    "reading": "Il comando sta leggendo il sito",
+    "times": "Approvata alle {start}, termina al più tardi alle {end}",
+    "stop": "Interrompi",
+    "stopped": "La copia è stata interrotta",
+    "confirm": {
+      "title": "Interrompere questa copia?",
+      "description": "Il comando non può più leggere il sito. Ciò che ha già letto resta su quel computer."
+    }
+  }
+}

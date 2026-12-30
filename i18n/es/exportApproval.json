@@ -1,0 +1,48 @@
+{
+  "title": "Aprobar una copia",
+  "description": "El comando cloudhal pull pide copiar {site} en este ordenador.",
+  "holds": {
+    "title": "Qué contiene la copia",
+    "content": "Todas las páginas y entradas, incluidos los borradores",
+    "history": "Todo el historial de edición, con los nombres de quienes hicieron cambios",
+    "media": "Archivos multimedia",
+    "takedowns": "La lista de contenido retirado",
+    "leaves": "No incluye cuentas, claves de agentes, secretos, comentarios de lectores, analíticas, programaciones, aprobaciones ni el registro de actividad."
+  },
+  "check": "Aprueba solo si acabas de ejecutar cloudhal pull en este ordenador. El comando puede leer este sitio durante una hora como máximo. No puede cambiar nada.",
+  "approve": "Aprobar",
+  "failed": "No se pudo aprobar la copia",
+  "sent": {
+    "title": "Aprobado",
+    "description": "El comando sigue en tu terminal. Puedes cerrar esta pestaña."
+  },
+  "cancelled": {
+    "title": "Cancelado",
+    "description": "No se copió nada. Puedes cerrar esta pestaña."
+  },
+  "invalid": {
+    "title": "Esta dirección no funciona",
+    "description": "Falta una parte o se modificó. Vuelve a ejecutar el comando y abre la dirección que muestra."
+  },
+  "unavailable": {
+    "title": "Este servidor no admite aprobaciones",
+    "description": "Funcionan en un sitio desplegado con una versión actual de Cloudhal."
+  },
+  "notOwner": {
+    "title": "Solo el Propietario puede aprobar una copia",
+    "description": "Pide al Propietario que ejecute el comando o inicia sesión como Propietario."
+  },
+  "running": {
+    "title": "Copia en curso",
+    "description": "Aprobaste una copia de este sitio para cloudhal pull.",
+    "waiting": "Esperando al comando",
+    "reading": "El comando está leyendo el sitio",
+    "times": "Aprobada: {start}; termina como máximo: {end}",
+    "stop": "Detener",
+    "stopped": "Se detuvo la copia",
+    "confirm": {
+      "title": "¿Detener esta copia?",
+      "description": "El comando ya no podrá leer el sitio. Lo que ya leyó se queda en ese ordenador."
+    }
+  }
+}

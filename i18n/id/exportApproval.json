@@ -1,0 +1,48 @@
+{
+  "title": "Setujui salinan",
+  "description": "Perintah cloudhal pull meminta untuk menyalin {site} ke komputer ini.",
+  "holds": {
+    "title": "Isi salinan",
+    "content": "Semua halaman dan entri, termasuk draf",
+    "history": "Seluruh riwayat penyuntingan, beserta nama orang yang membuat perubahan",
+    "media": "File media",
+    "takedowns": "Daftar konten yang diturunkan",
+    "leaves": "Salinan tidak memuat akun, kunci agen, rahasia, komentar pembaca, analitik, jadwal, persetujuan, dan log aktivitas."
+  },
+  "check": "Setujui hanya jika Anda baru saja menjalankan cloudhal pull di komputer ini. Perintah ini dapat membaca situs paling lama satu jam. Perintah ini tidak dapat mengubah apa pun.",
+  "approve": "Setujui",
+  "failed": "Salinan tidak dapat disetujui",
+  "sent": {
+    "title": "Disetujui",
+    "description": "Perintah berlanjut di terminal Anda. Anda dapat menutup tab ini."
+  },
+  "cancelled": {
+    "title": "Dibatalkan",
+    "description": "Tidak ada yang disalin. Anda dapat menutup tab ini."
+  },
+  "invalid": {
+    "title": "Alamat ini tidak berfungsi",
+    "description": "Sebagian hilang atau telah diubah. Jalankan perintah lagi dan buka alamat yang ditampilkannya."
+  },
+  "unavailable": {
+    "title": "Server ini tidak menerima persetujuan",
+    "description": "Persetujuan berfungsi di situs yang sudah di-deploy dengan versi Cloudhal terkini."
+  },
+  "notOwner": {
+    "title": "Hanya Pemilik yang dapat menyetujui salinan",
+    "description": "Minta Pemilik menjalankan perintah ini, atau masuk sebagai Pemilik."
+  },
+  "running": {
+    "title": "Penyalinan berlangsung",
+    "description": "Anda menyetujui salinan situs ini untuk cloudhal pull.",
+    "waiting": "Menunggu perintah",
+    "reading": "Perintah sedang membaca situs",
+    "times": "Disetujui {start}, berakhir paling lambat {end}",
+    "stop": "Hentikan",
+    "stopped": "Penyalinan dihentikan",
+    "confirm": {
+      "title": "Hentikan penyalinan ini?",
+      "description": "Perintah tidak dapat lagi membaca situs. Yang sudah dibaca tetap ada di komputer itu."
+    }
+  }
+}

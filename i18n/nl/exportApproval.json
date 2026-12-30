@@ -1,0 +1,48 @@
+{
+  "title": "Een kopie goedkeuren",
+  "description": "De opdracht cloudhal pull vraagt om {site} naar deze computer te kopiëren.",
+  "holds": {
+    "title": "Wat de kopie bevat",
+    "content": "Alle pagina’s en items, ook concepten",
+    "history": "De hele bewerkingsgeschiedenis, met de namen van wie iets wijzigde",
+    "media": "Mediabestanden",
+    "takedowns": "De lijst met verwijderde inhoud",
+    "leaves": "Accounts, agentsleutels, geheimen, lezersreacties, statistieken, planningen, goedkeuringen en het activiteitenlogboek zitten er niet in."
+  },
+  "check": "Keur dit alleen goed als je net cloudhal pull op deze computer hebt uitgevoerd. De opdracht kan deze site maximaal een uur lezen. Ze kan niets wijzigen.",
+  "approve": "Goedkeuren",
+  "failed": "De kopie kon niet worden goedgekeurd",
+  "sent": {
+    "title": "Goedgekeurd",
+    "description": "De opdracht gaat verder in je terminal. Je kunt dit tabblad sluiten."
+  },
+  "cancelled": {
+    "title": "Geannuleerd",
+    "description": "Er is niets gekopieerd. Je kunt dit tabblad sluiten."
+  },
+  "invalid": {
+    "title": "Dit adres werkt niet",
+    "description": "Er ontbreekt een deel of het is gewijzigd. Voer de opdracht opnieuw uit en open het adres dat wordt getoond."
+  },
+  "unavailable": {
+    "title": "Deze server accepteert geen goedkeuringen",
+    "description": "Ze werken op een uitgerolde site met een actuele versie van Cloudhal."
+  },
+  "notOwner": {
+    "title": "Alleen de Eigenaar kan een kopie goedkeuren",
+    "description": "Vraag de Eigenaar om de opdracht uit te voeren, of log in als Eigenaar."
+  },
+  "running": {
+    "title": "Kopie bezig",
+    "description": "Je hebt een kopie van deze site goedgekeurd voor cloudhal pull.",
+    "waiting": "Wacht op de opdracht",
+    "reading": "De opdracht leest de site",
+    "times": "Goedgekeurd om {start}, eindigt uiterlijk om {end}",
+    "stop": "Stoppen",
+    "stopped": "De kopie is gestopt",
+    "confirm": {
+      "title": "Deze kopie stoppen?",
+      "description": "De opdracht kan de site niet meer lezen. Wat al gelezen is, blijft op die computer staan."
+    }
+  }
+}

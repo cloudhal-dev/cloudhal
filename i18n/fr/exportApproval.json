@@ -1,0 +1,48 @@
+{
+  "title": "Approuver une copie",
+  "description": "La commande cloudhal pull demande à copier {site} sur cet ordinateur.",
+  "holds": {
+    "title": "Ce que contient la copie",
+    "content": "Toutes les pages et entrées, brouillons compris",
+    "history": "Tout l’historique des modifications, avec les noms des personnes qui les ont faites",
+    "media": "Les fichiers multimédias",
+    "takedowns": "La liste des contenus retirés",
+    "leaves": "Elle ne contient pas les comptes, les clés d’agent, les secrets, les commentaires des lecteurs, les statistiques, les planifications, les approbations ni le journal d’activité."
+  },
+  "check": "N’approuvez que si vous venez de lancer cloudhal pull sur cet ordinateur. La commande peut lire ce site pendant une heure au plus. Elle ne peut rien modifier.",
+  "approve": "Approuver",
+  "failed": "Impossible d’approuver la copie",
+  "sent": {
+    "title": "Approuvé",
+    "description": "La commande continue dans votre terminal. Vous pouvez fermer cet onglet."
+  },
+  "cancelled": {
+    "title": "Annulé",
+    "description": "Rien n’a été copié. Vous pouvez fermer cet onglet."
+  },
+  "invalid": {
+    "title": "Cette adresse ne fonctionne pas",
+    "description": "Une partie manque ou a été modifiée. Relancez la commande et ouvrez l’adresse qu’elle affiche."
+  },
+  "unavailable": {
+    "title": "Ce serveur n’accepte pas les approbations",
+    "description": "Elles fonctionnent sur un site déployé avec une version à jour de Cloudhal."
+  },
+  "notOwner": {
+    "title": "Seul le Propriétaire peut approuver une copie",
+    "description": "Demandez au Propriétaire de lancer la commande, ou connectez-vous en tant que Propriétaire."
+  },
+  "running": {
+    "title": "Copie en cours",
+    "description": "Vous avez approuvé une copie de ce site pour cloudhal pull.",
+    "waiting": "En attente de la commande",
+    "reading": "La commande lit le site",
+    "times": "Approuvée à {start}, se termine à {end} au plus tard",
+    "stop": "Arrêter",
+    "stopped": "La copie a été arrêtée",
+    "confirm": {
+      "title": "Arrêter cette copie ?",
+      "description": "La commande ne peut plus lire le site. Ce qu’elle a déjà lu reste sur cet ordinateur."
+    }
+  }
+}

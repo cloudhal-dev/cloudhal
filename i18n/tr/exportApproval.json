@@ -1,0 +1,48 @@
+{
+  "title": "Kopyalamayı onayla",
+  "description": "cloudhal pull komutu {site} sitesini bu bilgisayara kopyalamak istiyor.",
+  "holds": {
+    "title": "Kopyada neler var",
+    "content": "Taslaklar dahil tüm sayfalar ve içerikler",
+    "history": "Değişiklikleri yapanların adlarıyla birlikte tüm düzenleme geçmişi",
+    "media": "Medya dosyaları",
+    "takedowns": "Yayından kaldırılan içeriklerin listesi",
+    "leaves": "Hesaplar, agent anahtarları, gizli değerler, okur yorumları, analitik, zamanlamalar, onaylar ve etkinlik kaydı kopyada yer almaz."
+  },
+  "check": "Yalnızca bu bilgisayarda az önce cloudhal pull çalıştırdıysan onayla. Komut bu siteyi en fazla bir saat okuyabilir. Hiçbir şeyi değiştiremez.",
+  "approve": "Onayla",
+  "failed": "Kopya onaylanamadı",
+  "sent": {
+    "title": "Onaylandı",
+    "description": "Komut terminalinde devam ediyor. Bu sekmeyi kapatabilirsin."
+  },
+  "cancelled": {
+    "title": "İptal edildi",
+    "description": "Hiçbir şey kopyalanmadı. Bu sekmeyi kapatabilirsin."
+  },
+  "invalid": {
+    "title": "Bu adres çalışmıyor",
+    "description": "Bir kısmı eksik ya da değişmiş. Komutu yeniden çalıştır ve yazdığı adresi aç."
+  },
+  "unavailable": {
+    "title": "Bu sunucu kopya onayı almıyor",
+    "description": "Onay, Cloudhal'ın güncel sürümüyle yayına alınmış bir sitede çalışır."
+  },
+  "notOwner": {
+    "title": "Kopyayı yalnızca Sahip onaylayabilir",
+    "description": "Komutu Sahip'in çalıştırmasını iste ya da Sahip olarak giriş yap."
+  },
+  "running": {
+    "title": "Kopyalama sürüyor",
+    "description": "cloudhal pull için bu sitenin kopyalanmasını onayladın.",
+    "waiting": "Komut bekleniyor",
+    "reading": "Komut siteyi okuyor",
+    "times": "Onay: {start}, en geç bitiş: {end}",
+    "stop": "Durdur",
+    "stopped": "Kopyalama durduruldu",
+    "confirm": {
+      "title": "Bu kopyalama durdurulsun mu?",
+      "description": "Komut artık siteyi okuyamaz. Şimdiye kadar okudukları o bilgisayarda kalır."
+    }
+  }
+}

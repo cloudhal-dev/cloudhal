@@ -1,0 +1,48 @@
+{
+  "title": "批准复制",
+  "description": "命令 cloudhal pull 请求将 {site} 复制到这台电脑。",
+  "holds": {
+    "title": "副本包含的内容",
+    "content": "所有页面和条目，包括草稿",
+    "history": "完整的编辑历史，包括修改者的姓名",
+    "media": "媒体文件",
+    "takedowns": "已下架内容的列表",
+    "leaves": "不包含账号、智能体密钥、机密信息、读者评论、分析数据、计划、审批和动态日志。"
+  },
+  "check": "仅当你刚刚在这台电脑上运行了 cloudhal pull 时才批准。该命令最多可在一小时内读取此网站，无法更改任何内容。",
+  "approve": "批准",
+  "failed": "无法批准复制",
+  "sent": {
+    "title": "已批准",
+    "description": "命令会在终端中继续运行。你可以关闭此标签页。"
+  },
+  "cancelled": {
+    "title": "已取消",
+    "description": "未复制任何内容。你可以关闭此标签页。"
+  },
+  "invalid": {
+    "title": "此地址无法使用",
+    "description": "部分内容缺失或已被更改。请重新运行命令，并打开它显示的地址。"
+  },
+  "unavailable": {
+    "title": "此服务器不接受批准",
+    "description": "批准功能适用于使用最新版 Cloudhal 部署的网站。"
+  },
+  "notOwner": {
+    "title": "只有所有者可以批准复制",
+    "description": "请所有者运行该命令，或以所有者身份登录。"
+  },
+  "running": {
+    "title": "正在复制",
+    "description": "你已批准 cloudhal pull 复制此网站。",
+    "waiting": "正在等待命令",
+    "reading": "命令正在读取网站",
+    "times": "批准时间 {start}，最晚结束时间 {end}",
+    "stop": "停止",
+    "stopped": "复制已停止",
+    "confirm": {
+      "title": "停止此次复制？",
+      "description": "命令将无法再读取网站。已读取的内容会保留在那台电脑上。"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "title": "Aprovar uma cópia",
+  "description": "O comando cloudhal pull pede para copiar {site} para este computador.",
+  "holds": {
+    "title": "O que a cópia contém",
+    "content": "Todas as páginas e entradas, incluindo rascunhos",
+    "history": "Todo o histórico de edições, com os nomes de quem fez as alterações",
+    "media": "Arquivos de mídia",
+    "takedowns": "A lista de conteúdo retirado do ar",
+    "leaves": "Ela não inclui contas, chaves de agentes, segredos, comentários de leitores, análises, agendamentos, aprovações nem o registro de atividades."
+  },
+  "check": "Aprove somente se você acabou de executar cloudhal pull neste computador. O comando pode ler este site por até uma hora. Ele não pode alterar nada.",
+  "approve": "Aprovar",
+  "failed": "Não foi possível aprovar a cópia",
+  "sent": {
+    "title": "Aprovado",
+    "description": "O comando continua no seu terminal. Você pode fechar esta aba."
+  },
+  "cancelled": {
+    "title": "Cancelado",
+    "description": "Nada foi copiado. Você pode fechar esta aba."
+  },
+  "invalid": {
+    "title": "Este endereço não funciona",
+    "description": "Uma parte está faltando ou foi alterada. Execute o comando de novo e abra o endereço que ele mostra."
+  },
+  "unavailable": {
+    "title": "Este servidor não aceita aprovações",
+    "description": "Elas funcionam em um site implantado com uma versão atual do Cloudhal."
+  },
+  "notOwner": {
+    "title": "Somente o Proprietário pode aprovar uma cópia",
+    "description": "Peça ao Proprietário para executar o comando ou entre como Proprietário."
+  },
+  "running": {
+    "title": "Cópia em andamento",
+    "description": "Você aprovou uma cópia deste site para cloudhal pull.",
+    "waiting": "Aguardando o comando",
+    "reading": "O comando está lendo o site",
+    "times": "Aprovada às {start}, termina no máximo às {end}",
+    "stop": "Parar",
+    "stopped": "A cópia foi interrompida",
+    "confirm": {
+      "title": "Parar esta cópia?",
+      "description": "O comando não poderá mais ler o site. O que ele já leu permanece naquele computador."
+    }
+  }
+}
