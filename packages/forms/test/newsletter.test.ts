@@ -168,11 +168,10 @@ describe("a newsletter signup", () => {
     expect(mails).toHaveLength(1);
     const token = mails[0]?.token as string;
     expect(mails[0]?.to).toBe("ada@example.com");
-    // the token carries the answers sealed, never in the clear
-    expect(token).not.toContain("ada");
-    expect(atob(token.split(".")[3]?.replaceAll("-", "+").replaceAll("_", "/") ?? "")).not.toMatch(
-      /ada@/,
-    );
+    // the token carries the answers sealed, never in the clear; "ada" alone may turn up by chance
+    expect(token).not.toMatch(/ada(@|%40)/i);
+    for (const part of token.split(".").slice(2))
+      expect(atob(part.replaceAll("-", "+").replaceAll("_", "/"))).not.toMatch(/ada@/i);
     // a mail scanner fetching the link confirms nothing
     expect(await handleFormConfirm(confirm(token, "GET"), deps)).toMatchObject({ kind: "ask" });
     expect(sent).toEqual([]);
