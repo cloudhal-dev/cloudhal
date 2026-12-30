@@ -105,13 +105,20 @@ import { syncAdminRoutes } from "./admin/sync.ts";
 export { ROLLUP_MAX_SITE_DAYS_PER_CALL } from "./admin/analytics.ts";
 export { OPERATOR_ACTOR, timingSafeEqual } from "./admin/shared.ts";
 
+/**
+ * Every CLI command prints this with its 401 (cut at 300 characters, `brief`). It must not send people
+ * to `cloudhal deploy`: from a checkout that old it would put old code on the site.
+ */
+const NOT_THE_TOKEN =
+  "deployment token required: this is not the one this deployment has. The project that ran the last `cloudhal deploy` keeps it in .cloudhal/deploy/secrets.json. Workers Builds makes a new one in every build and keeps none.";
+
 export function adminRoutes(deployToken: string, deps: AdminDeps): Hono<Env> {
   return (
     new Hono<Env>()
       .use("*", async (c, next) => {
         const given = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
         if (!given || !timingSafeEqual(given, deployToken))
-          return c.json({ error: "unauthorized", message: "deployment token required" }, 401);
+          return c.json({ error: "unauthorized", message: NOT_THE_TOKEN }, 401);
         c.set("store", c.get("store").as(OPERATOR_ACTOR)); // RFC-0059 A3: the author of its writes
         await next();
       })

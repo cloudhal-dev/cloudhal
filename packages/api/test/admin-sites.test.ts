@@ -26,7 +26,12 @@ async function setup() {
 describe("admin sites endpoints", () => {
   it("creates a site in the same installation, lists it, and deletes it on confirmation", async () => {
     const { store, first, call } = await setup();
-    expect((await call("GET", "/api/admin/sites", undefined, "nope")).status).toBe(401);
+    const refused = await call("GET", "/api/admin/sites", undefined, "nope");
+    expect(refused.status).toBe(401);
+    // The CLI prints the answer's first 300 characters: why, and where the right token is (#997).
+    const said = await refused.text();
+    expect(said.length).toBeLessThanOrEqual(300);
+    expect(said).toMatch(/not the one this deployment has.*secrets\.json.*Workers Builds/);
     expect(
       (await call("POST", "/api/admin/sites", { name: "Bad", slug: "Not A Slug" })).status,
     ).toBe(400);
