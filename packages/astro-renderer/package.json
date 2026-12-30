@@ -96,7 +96,7 @@
     "marked": "catalog:",
     "parse5": "catalog:",
     "@cloudhal/analytics": "workspace:*",
-    "vite": "catalog:",
+    "vite": "^8.3.4",
     "@cloudhal/comments": "workspace:*",
     "@cloudhal/forms": "workspace:*"
   },
