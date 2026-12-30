@@ -197,10 +197,11 @@ export function renderSectionHtml(
     // RFC-0020: a surface's entry sources come from the collections the caller loaded (the
     // filter is applied on the site; a preview shows the collection's newest).
     case "surface": {
+      const site = { ...media?.permalinks, timeZone: media?.timeZone };
       const sources = Object.fromEntries(
         surfaceSources(section).map((q) => [
           q.key,
-          pickEntries(entries[q.collection] ?? [], q, media?.permalinks),
+          pickEntries(entries[q.collection] ?? [], q, site),
         ]),
       );
       return renderSurface(section, { ...(media ? { media } : {}), sources, preview: true });

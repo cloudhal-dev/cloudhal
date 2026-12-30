@@ -1,9 +1,11 @@
 /** #1021: an article's day is the site's, whatever zone the machine that renders it is in. */
-import type { ContentEntry, Site } from "@cloudhal/core-contracts";
+import type { ContentEntry, Site, SurfaceSection } from "@cloudhal/core-contracts";
 import { afterEach, describe, expect, it } from "vitest";
+import { entryDay } from "../src/dates.ts";
 import { formatEntryDate } from "../src/kit.ts";
 import { renderEntryArticle } from "../src/markdown.ts";
-import { renderEntryPreview } from "../src/preview.ts";
+import { renderEntryPreview, renderSectionHtml } from "../src/preview.ts";
+import { loadSurfaceSources, renderSurface } from "../src/surfaces.ts";
 
 /** Late on November 24 in UTC, already the 25th in Istanbul, still the 24th in New York. */
 const AT = "2026-11-24T22:01:54.334Z";
@@ -73,5 +75,55 @@ describe("what draws it", () => {
     expect([...live]).toEqual([expect.stringContaining(">November 25, 2026</time>")]);
     const preview = everywhere(() => renderEntryPreview(site, entry).html);
     expect([...preview]).toEqual([expect.stringContaining(">November 25, 2026</time>")]);
+  });
+});
+
+describe("a surface's entry card (#1022)", () => {
+  const section = {
+    kind: "surface",
+    id: "sec_surface0001",
+    catalog: "blog@1",
+    data: { latest: { $source: "entries", query: { collection: "posts", limit: 3 } } },
+    components: [
+      {
+        id: "root",
+        component: "Text",
+        props: {
+          text: {
+            call: "formatDate",
+            args: { value: { path: "/latest/0/published" }, style: "long" },
+          },
+        },
+      },
+    ],
+  } as unknown as SurfaceSection;
+
+  it("carries the day in the site's zone", () => {
+    for (const [zone, day] of [
+      ["Europe/Istanbul", "2026-11-25"],
+      ["America/New_York", "2026-11-24"],
+      ["Mars/Olympus", "2026-11-24"],
+      [undefined, "2026-11-24"],
+    ] as const)
+      expect([...everywhere(() => entryDay(AT, zone))]).toEqual([day]);
+    expect(entryDay("2026-11-25", "America/New_York")).toBe("2026-11-25");
+    expect(entryDay("some time later", "UTC")).toBe("some time later");
+  });
+
+  it("shows the article's day, on the site and in a preview", async () => {
+    const all = await loadSurfaceSources(
+      {
+        site: async () => site,
+        entries: async () => [entry],
+        entriesByFilter: async () => [entry],
+      },
+      [section],
+    );
+    const sources = all[section.id];
+    expect(sources?.latest?.[0]?.published).toBe("2026-11-25");
+    const day = formatEntryDate(AT, "en", site.timeZone);
+    expect(renderSurface(section, { sources, media: { locale: "en" } })).toContain(day);
+    const media = { locale: "en", permalinks: site, timeZone: "Europe/Istanbul" };
+    expect(renderSectionHtml(section, { posts: [entry] }, media)).toContain(day);
   });
 });

@@ -22,6 +22,7 @@ import {
   resolveProps,
   surfaceDropIndex,
 } from "@cloudhal/core-ts/surfaces";
+import { entryDay } from "../dates.ts";
 import type { PaginationLinks } from "../kit-pagination.ts";
 import type { MediaContext } from "../media.ts";
 import { type MotionFields, motionAttrs } from "./motion.ts";
@@ -97,21 +98,22 @@ export interface SurfaceEntryCard {
   href: string;
   title: string;
   summary?: string;
+  /** The day it was published, `YYYY-MM-DD` in the site's time zone (#1022). */
   published?: string;
   collection: string;
 }
 
-export function surfaceEntryCard(
-  site: PermalinkSite | undefined,
-  e: ContentEntry,
-): SurfaceEntryCard {
+/** What a card needs of the site: its permalinks and its time zone. */
+export type CardSite = PermalinkSite & { readonly timeZone?: string | undefined };
+
+export function surfaceEntryCard(site: CardSite | undefined, e: ContentEntry): SurfaceEntryCard {
   return {
     id: e.id,
     href: entryPath(site, e),
     title: e.title,
     collection: e.collection,
     ...(e.summary ? { summary: e.summary } : {}),
-    ...(e.publishedAt ? { published: e.publishedAt } : {}),
+    ...(e.publishedAt ? { published: entryDay(e.publishedAt, site?.timeZone) } : {}),
   };
 }
 
@@ -139,7 +141,7 @@ export function surfaceSources(
 export function pickEntries(
   entries: readonly ContentEntry[],
   q: { sort: string; limit: number },
-  site?: PermalinkSite,
+  site?: CardSite,
   offset = 0,
 ): SurfaceEntryCard[] {
   const at = (e: ContentEntry) => e.publishedAt ?? e.createdAt;
@@ -376,7 +378,7 @@ export function surfaceTree(stored: SurfaceSection, ctx: SurfaceContext = {}): S
 
 /** What a page's source offers for entry sources (`GraphSource`). */
 export interface SurfaceEntrySource {
-  site(): Promise<PermalinkSite>;
+  site(): Promise<CardSite>;
   entries(collection: string): Promise<ContentEntry[]>;
   entriesByFilter(filter: string): Promise<ContentEntry[]>;
 }
