@@ -5,7 +5,8 @@ name: npm smoke test
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 4 * * 1"
+    # Daily: new sites install the newest Astro in range, which may be newer than CI's (#1009).
+    - cron: "17 4 * * *"
   pull_request:
     paths:
       - "scripts/build-packages.ts"
@@ -16,6 +17,7 @@ on:
       - "packages/cli/src/commands/init.ts"
       - "packages/create-cloudhal/**"
       - "starters/**"
+      - "pnpm-workspace.yaml"
 
 # Packs, installs and builds locally; the token only reads the repository.
 permissions:
