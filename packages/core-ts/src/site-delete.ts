@@ -68,6 +68,9 @@ export const SITE_TABLES = [
   "snapshots",
   "site_dirty",
   "snapshot_recorder",
+  "site_import_nodes",
+  "site_import_bodies",
+  "site_imports",
   "nodes",
 ] as const;
 

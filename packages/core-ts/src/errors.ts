@@ -325,7 +325,11 @@ export type InvariantCode =
   | "snapshot_squashed"
   // ── RFC-0063 §1 (site imports) ──
   /** The site's nodes changed between an import's plan and its write; none was overwritten (409). */
-  | "site_changed";
+  | "site_changed"
+  /** §4: another import of the site started; this one can write nothing more (409). */
+  | "import_replaced"
+  /** §4: the import's hour without a request ran out; start again (409). */
+  | "import_expired";
 
 export class InvariantError extends Error {
   override readonly name = "InvariantError";

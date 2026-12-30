@@ -54,6 +54,7 @@ import { migration0052GcMoves } from "./0052_gc_moves.ts";
 import { migration0053SnapshotSquash } from "./0053_snapshot_squash.ts";
 import { migration0054SiteDirty } from "./0054_site_dirty.ts";
 import { migration0055SnapshotRecorder } from "./0055_snapshot_recorder.ts";
+import { migration0056SiteImports } from "./0056_site_imports.ts";
 
 /** All Cloudhal storage migrations, in order. */
 export const migrations: readonly Migration[] = [
@@ -112,4 +113,5 @@ export const migrations: readonly Migration[] = [
   migration0053SnapshotSquash,
   migration0054SiteDirty,
   migration0055SnapshotRecorder,
+  migration0056SiteImports,
 ];
