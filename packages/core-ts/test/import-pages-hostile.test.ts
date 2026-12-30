@@ -68,7 +68,8 @@ async function sentBy(from: LocalStore, siteId: string): Promise<Sent> {
 }
 
 function hostileSuite(label: string, factory: StoreFactory): void {
-  describe(`requests an import in pages refuses (#986): ${label}`, () => {
+  // On Miniflare's D1 the store is read twice a case.
+  describe(`requests an import in pages refuses (#986): ${label}`, { timeout: 90_000 }, () => {
     let from: LocalStore;
     let to: LocalStore;
     let siteId: string;
