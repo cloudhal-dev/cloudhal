@@ -28,6 +28,7 @@ import {
 import { bytesByHash } from "./snapshot-tree-write.ts";
 import type { SnapshotRow, SnapshotTreeRow } from "./sync-bundle.ts";
 import {
+  freshTreeRefs,
   inlineNodes,
   manifestOf,
   manifestRecordHashes,
@@ -184,13 +185,7 @@ export function* freshRefs(
       yield inlineNodes(row);
       continue;
     }
-    const fresh = [...tree.leaves].filter(([key]) => {
-      const hash = tree.leafHashes.get(key) as string;
-      if (seen.has(hash)) return false;
-      seen.add(hash);
-      return true;
-    });
-    yield treeRefs({ ...tree, leaves: new Map(fresh) }).map(toNodeRef);
+    yield freshTreeRefs(tree, seen);
   }
 }
 
