@@ -127,7 +127,10 @@ function hostileSuite(label: string, factory: StoreFactory): void {
     const page = (rows: StagedNode[]) => ({ total: rows.length, nodes: rows });
 
     it("a body: another site's, another node's, damaged, or one bad among good ones", async () => {
-      const [good, second, ...rest] = mine.bodies as [BodyRow, BodyRow, ...BodyRow[]];
+      // They come by hash, so the first two may be two versions of one page.
+      const good = mine.bodies[0] as BodyRow;
+      const second = mine.bodies.find((b) => b.id !== good.id) as BodyRow;
+      const rest = mine.bodies.filter((b) => b !== good && b !== second);
       const foreign = theirs.bodies.find((b) => b.kind === "page") as BodyRow;
       const cases: [string, unknown, RegExp][] = [
         ["another site's", foreign, /is not the page/],

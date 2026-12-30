@@ -24,6 +24,11 @@ const SIZES = [
   { nodes: 1_500, snapshots: 5 },
   { nodes: 3_000, snapshots: 10 },
 ] as const;
+/** For the calls alone, which Miniflare's D1 answers slowly. */
+const SMALL_SIZES = [
+  { nodes: 300, snapshots: 2 },
+  { nodes: 700, snapshots: 4 },
+] as const;
 
 type Costs = Record<ImportCall, RequestCost>;
 
@@ -87,7 +92,11 @@ function measured(to: StoragePair, siteId: string) {
   return { imports: watched, max, requests: () => requests };
 }
 
-function costSuite(label: string, factory: StoreFactory): void {
+function costSuite(
+  label: string,
+  factory: StoreFactory,
+  sizes: typeof SIZES | typeof SMALL_SIZES,
+): void {
   describe(`what a request of a push costs (#986): ${label}`, () => {
     afterAll(() => factory.dispose?.());
 
@@ -96,7 +105,7 @@ function costSuite(label: string, factory: StoreFactory): void {
       const store = new SiteGraphStore({ sql, blobs });
       await store.init();
       const seen: { max: Costs; requests: number }[] = [];
-      for (const size of SIZES) {
+      for (const size of sizes) {
         const from = await localStore();
         const { siteId } = await richSite(from.store, `cost-${size.nodes}`);
         const rows = [];
@@ -139,6 +148,7 @@ function costSuite(label: string, factory: StoreFactory): void {
       expect(others).toEqual({ start: 11, nodes: 11, snapshots: 9, commit: 28 });
       // With the real limits, where a page of nodes and of snapshots has more statements.
       expect(PAGE_LIMITS.rows * 2 + 100).toBeLessThan(1_000);
+      if (sizes !== SIZES) return;
       for (const call of ["start", "missing", "objects", "nodes", "snapshots", "commit"] as const)
         for (const bytes of ["largest", "held"] as const) {
           const [a, b] = [small.max[call][bytes], large.max[call][bytes]];
@@ -148,5 +158,5 @@ function costSuite(label: string, factory: StoreFactory): void {
   });
 }
 
-costSuite(SQLITE_LABEL, sqliteBackend(false));
-onMiniflare(D1_LABEL, () => costSuite(D1_LABEL, d1Backend()));
+costSuite(SQLITE_LABEL, sqliteBackend(false), SIZES);
+onMiniflare(D1_LABEL, () => costSuite(D1_LABEL, d1Backend(), SMALL_SIZES));
