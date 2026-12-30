@@ -30,7 +30,12 @@ interface Step {
   unguarded: number;
 }
 
-async function step(bench: Bench, site: SeededSite, arm: Arm, rate: number, o: PaceOptions) {
+async function step(
+  bench: Bench,
+  site: SeededSite,
+  o: PaceOptions & { readonly arm: Arm; readonly rate: number },
+) {
+  const { arm, rate } = o;
   const out: Step = { ms: [], errors: new Map(), written: 0, retries: 0, unguarded: 0 };
   const save = async (i: number) => {
     const agent = i % o.agents;
@@ -66,7 +71,7 @@ export async function pace(bench: Bench, o: PaceOptions): Promise<string> {
     const site = await bench.call<SeededSite>("/seed", { arm, nodes, bodyBytes });
     for (const rate of o.rates) {
       await sleep(WINDOW_MS);
-      const s = await step(bench, site, arm, rate, o);
+      const s = await step(bench, site, { ...o, arm, rate });
       const failed = [...s.errors.values()].reduce((n, x) => n + x, 0);
       rows.push([
         arm,
