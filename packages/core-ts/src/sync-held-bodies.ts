@@ -6,6 +6,7 @@
  */
 import type { NodeRef } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
+import { GcInProgressError } from "./errors.ts";
 import { readNodeBody } from "./node-bodies.ts";
 import type { SiteBundleV1, StoragePair } from "./sync-bundle.ts";
 import { assertNodeBody } from "./sync-checks.ts";
@@ -43,9 +44,14 @@ WHERE h.site_id = ? AND h.node_id = json_extract(r.value, '$[0]') AND h.kind = j
   return out;
 }
 
-async function assertStoredBody(to: StoragePair, siteId: string, hash: string, named: NamedBody) {
+async function assertStoredBody(
+  to: StoragePair,
+  siteId: string,
+  [hash, named]: readonly [hash: string, named: NamedBody],
+  missing: () => Error,
+) {
   const data = await readNodeBody(to.blobs, siteId, hash);
-  if (!data) throw new Error(`snapshot ${named.snapshot} references a missing blob ${hash}`);
+  if (!data) throw missing();
   assertNodeBody(siteId, hash, parseBody(hash, new TextDecoder().decode(data)), named.refs);
 }
 
@@ -62,13 +68,19 @@ export async function assertSnapshotsBacked(
 ): Promise<void> {
   for (const [hash, body] of named)
     if (!Object.hasOwn(bundle.blobs, hash) && !held.has(hash))
-      await assertStoredBody(to, bundle.siteId, hash, body);
+      await assertStoredBody(
+        to,
+        bundle.siteId,
+        [hash, body],
+        () => new Error(`snapshot ${body.snapshot} references a missing blob ${hash}`),
+      );
 }
 
 /**
  * The bodies `held` under the site's key are the nodes that the refs of the snapshots it writes
  * (`named`) say. Most of them the target's own history has as exactly that node; only the others are read,
- * one at a time, which is no more calls than writing them would be.
+ * one at a time, which is no more calls than writing them would be. One that is gone was swept
+ * after the plan found it (409 `gc_in_progress`, as `gc/import-recheck.ts`): a rerun writes it.
  */
 export async function assertHeldBodies(
   to: StoragePair,
@@ -84,5 +96,6 @@ export async function assertHeldBodies(
     mine.map(([, body]) => body.refs[0] as NodeRef),
   );
   for (const [hash, body] of mine)
-    if (!known.has(hash)) await assertStoredBody(to, siteId, hash, body);
+    if (!known.has(hash))
+      await assertStoredBody(to, siteId, [hash, body], () => new GcInProgressError(siteId));
 }

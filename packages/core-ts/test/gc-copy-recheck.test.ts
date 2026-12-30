@@ -13,7 +13,7 @@ import { parseGcModes, runGc } from "../src/gc/index.ts";
 import { nodeBodyKey } from "../src/node-bodies.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { SiteGraphStore } from "../src/store.ts";
-import { copySite, type StoragePair } from "../src/sync.ts";
+import { copySite, exportSite, importSite, type StoragePair } from "../src/sync.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -80,15 +80,19 @@ async function interruptedCopy() {
     const modes = parseGcModes("off,bodies:on");
     return (await runGc({ ...to, modes, now: new Date(), siteId })).report?.steps.bodies?.deleted;
   };
+  const copy = (into: StoragePair) => copySite(from, into, siteId, { mode: "replace" });
   /** The copy, over the target as `through`: refused, no row written, and its rerun lands whole. */
-  const refusedThenLands = async (through: StoragePair) => {
-    const failed = await copySite(from, through, siteId, { mode: "replace" }).catch((e) => e);
+  const refusedThenLands = async (
+    through: StoragePair,
+    run: (into: StoragePair) => Promise<unknown> = copy,
+  ) => {
+    const failed = await run(through).catch((e) => e);
     expect(failed).toBeInstanceOf(GcInProgressError);
     expect(await to.store.getSnapshot(snap.id)).toBeUndefined();
     // The quarantine over (its row dropped by a pass), the rerun sends the missing body.
     later(16 * MINUTE);
     await pass();
-    await copySite(from, to, siteId, { mode: "replace" });
+    await run(to);
     const landed = await to.store.getSnapshot(snap.id);
     expect(landed?.nodes).toHaveLength(snap.nodes.length);
     for (const ref of landed?.nodes ?? [])
@@ -115,6 +119,18 @@ it("a body swept between the copy's export and its plan is a conflict, not a bro
     expect(await pass()).toBe(1);
   });
   await refusedThenLands({ sql, blobs: to.blobs });
+});
+
+it("a body swept between an import's check and its read is a conflict, not a broken bundle", async () => {
+  const { from, to, siteId, pass, refusedThenLands } = await interruptedCopy();
+  // The bundle carries every body, and the plan reads one only after it asked for all of them.
+  const bundle = await exportSite(from, siteId);
+  const blobs = hooked<BlobStore>(to.blobs, ["get"], async () => {
+    expect(await pass()).toBe(1);
+  });
+  await refusedThenLands({ sql: to.sql, blobs }, (through) =>
+    importSite(through, bundle, { mode: "replace" }),
+  );
 });
 
 it("a sweep that slept before its delete still refuses a copy that found the body held", async () => {
