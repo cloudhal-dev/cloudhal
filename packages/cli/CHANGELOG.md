@@ -1,5 +1,101 @@
 # @cloudhal/cli
 
+## 0.19.0
+
+### Minor Changes
+
+- 1596cd5: A project can build its site Worker with `@astrojs/cloudflare` 15 (RFC-0062 phase 2, #916). `cloudhal deploy` writes the `cloudflare.config.ts` that adapter 15 needs, removes it when the build ends, and deploys the result with Wrangler as before, with the same bindings, domains and settings. If the project has a `cloudflare.config.ts` of its own, the deploy stops and leaves the file alone. The peer range of `@cloudhal/astro-renderer` is now `^14.3.0 || ^15.0.0`.
+  
+  Nothing changes on adapter 14, which new projects still get. `cloudhal upgrade` sets the starter's version, so it moves a project that chose 15 back to 14.
+- 7c40a2d: **Experimental, off by default:** with `CLOUDHAL_DIRTY_SET=on`, the snapshot after an agent's save is made from the content that changed, instead of reading every node of the site (RFC-0059 phase D, #944). The snapshots are the same, and on a large site a save reads far fewer rows. Publishes and a person's own snapshots still read everything, and so does any save where the newest snapshot cannot be trusted to be complete, such as the hour after a deploy.
+  
+  - Set it on the admin Worker, in the self-host image's `.env`, or in the environment of `cloudhal studio`, `dev` and `mcp`. It can be turned on and off at any time. The self-host image refuses to start with a value other than `on` or `off`.
+  - `GET /api/metrics` has `cloudhal_snapshot_reads_total`, which counts snapshots by how they read the site.
+  - `SiteGraphStore` has the option `dirtySet`, and `recordOwn`, which makes a snapshot of its own row and answers a header without `nodes`.
+- 49c355e: Opt-in snapshot squash (RFC-0059 §4.4, #677): `Site.history.squash` (`{ "after": "P30D" }`, off by default) folds the automatic snapshots of an agent's session or run into its last one once they are older than `after`. Folded snapshots keep their header, with `squashedInto`; snapshots that were published, named, or taken by a person, and any an approval or a release names, are never folded. Only a person with `site:settings` can set it: MCP tools, imports and pushes leave a site's own setting alone. The `snapshots.squash` job runs on the admin Worker, on self-host and in `cloudhal studio`. Migration `0053_snapshot_squash`. Snapshots from before this version are never folded, because nothing recorded whether they had been live.
+  
+  A folded snapshot is still listed, with `squashedInto`. Whatever needs its content (publish, diff, refs, a preview link, MCP's `diff_snapshots` and `diff_node`) answers `snapshot_squashed` (409) and names the snapshot it went into. A rollback to one does too, until the call confirms that id: `{ "confirmSquashedInto": "snap_…" }` on `POST …/snapshots/:id/rollback`, or the same input on MCP's `rollback` (refused for a snapshot that was not folded). Exports leave folded snapshots out, in both bundle formats, and keep the parent chain whole.
+- 0be1683: `cloudhal push`, `pull`, `import` and the first push of `deploy` take sites of up to 50,000 nodes; above about 1,000 they were refused (#928, RFC-0063 phase 1). The node set is still replaced in one atomic batch, now in chunks of up to 1 MB. `cloudhal export` warns when an archive is over the limit.
+  
+  An edit made while one of them is being applied is no longer overwritten. When a node was edited, created or deleted since the write was planned, nothing of the site is replaced and the error is `site_changed` with the node ids (409 over REST), with `--replace` and `--revert` too. For `push` and `deploy`, deploy the new version first: the deployment applies them.
+  
+  `cloudhal deploy` asks the deployment for its list of sites instead of downloading the whole site to see whether it is there. An error from that question stops the push; it is never read as "the site does not exist".
+- e6ecdaa: A member who signs in with a passkey can turn their password off (RFC-0060 phase 5, server half, #947).
+  
+  - `DELETE /api/account/password` needs a passkey sign-in from the last 15 minutes, and two passkeys that work on this Studio's host or one synced one. The Owner also needs a mail sender or another Administrator.
+  - An account always keeps a way back. The last passkey of an account without a password can't be removed. An Administrator who removes such a member's passkeys gets a one-time reset link in the same answer. The last Administrator can't be removed or demoted while an Owner without a password depends on them.
+  - An Owner without a password transfers ownership after a passkey sign-in. A former member without one sets a password from an invite that was mailed to them or issued by an Administrator.
+  - `/api/instance` and the members list tell Administrators and the Owner which accounts have no password and which of them can't sign in. `cloudhal deploy`, `cloudhal doctor --remote`, `cloudhal studio` and the self-host start warn before or when a setting locks such accounts out.
+
+### Patch Changes
+
+- 19e1bb5: Cloudhal now follows D1's current limits (#907): 1,000 queries per Worker invocation on Workers Free, a `batch()` counted as one, and no query result over 50 MB.
+  
+  - **Large sites publish and list again.** Publishing, a first snapshot, and every list of a site's pages, entries or terms read node bodies 500 at a time. They were one query, which D1 ends once its result passes 50 MB (about 1,000 long posts in three locales). A site of up to 500 nodes still takes one query. A commenter's own export reads 1,000 comments at a time.
+  - **`cloudhal blocks rename --remote` no longer runs out of calls on Workers Free.** One request writes at most 80 nodes. The 200 it allowed made about 1,800 calls to D1 and R2, past the 1,000 a Free request has, so a larger rename stopped with an error part-way.
+  - **`cloudhal gc --move-bodies --remote` on Workers Free copies 40 bodies a request instead of 13,** so a pass takes a third of the requests and of the D1 rows read.
+  
+  The Free tick (40 statements, one release), the sweep, the comment export pages and the bulk actions keep their sizes. They bound the CPU time and the rows written, not D1's queries.
+- d2a6529: The self-host image reads a bucket listing's XML in linear time when it holds many `&` and no `;` (#870). The decoded text is the same.
+- 7c17561: Dependencies: Tiptap 3.35.3 (an empty numbered list item in an article is now edited as a list instead of being kept as source, and quotes in link titles survive a save) and `@hono/node-server` 2.2.
+- 5b4148c: Every write of a node now leaves a mark in the new table `site_dirty`, in the same atomic batch: which version was written, who wrote it and when (RFC-0059, amendment of 2026-12-28, phase A, #941). Nothing reads the marks yet and snapshots are taken as before; later versions build a site's history from them. Migration `0054_site_dirty`; an older version keeps working on the migrated database, and its writes stay recognisable. A save writes one or two rows more, and the table holds at most one row per node, also for deleted ones.
+  
+  `SiteGraphStore.as(actor)` answers the same store writing as that person or agent, and `openLocalStore` and `importSite` take an `actor`. The REST API, the MCP server and the CLI use it. `RELEASE_EXECUTOR_COST` is 27 (it was 26): a release's pointer move has a mark too.
+- f0d436e: `cloudhal deploy --dry-run` empties `.cloudhal/deploy/out/site` and `out/admin` before it writes them. Modules of an earlier build used to stay there (#936).
+- b202344: Mail from a sender without a name arrives on Cloudflare again (#957). Email Service refuses an address object that has no name, so reader form posts to a mailbox and newsletter confirmations were never sent there, and Studio's invites and reset links were not when `mail.fromName` was unset. The address is now passed as plain text. Self-host (SMTP) was not affected.
+- b9f9946: RFC-0062 phase 1 (#915): `cloudhal deploy` reads where `astro build` put the site Worker from the files that build wrote, instead of assuming `dist/server/wrangler.json`. Projects on `@astrojs/cloudflare` 14 deploy as before. A build that is incomplete, unknown, made by `@astrojs/cloudflare` 15, or only left over from an earlier run is refused with what was found and what to do. `toolchain_skew` for `@astrojs/cloudflare` now says to run `cloudhal upgrade` and not `cf migrate`.
+- dbe8295: A daily check compares each site's newest snapshot with the site's content (RFC-0059, amendment of 2026-12-28, phase C, #943). When they differ and no recorded edit explains it, it takes a snapshot that is right, named "Daily check", and logs what was wrong. The wrong snapshot stays in the history as it was. This also finds a page that an older version deleted beside a newer one, for example during a rolling upgrade of a self-hosted installation.
+  
+  - It runs as the system job `snapshots.check`, every hour at :53, on the admin Worker, self-host, `cloudhal studio`, `cloudhal dev` and `cloudhal mcp`. Each site is checked at most once a day, and only when it has a new snapshot. On D1 a check reads about three rows per node.
+  - On Workers Free, a site of more than 500 nodes, or with more than 20 edits not yet in a snapshot, is compared but not repaired by the check: its next snapshot repairs it. Elsewhere the limits are 20,000 nodes and 500 edits.
+  - `/api/metrics` has `cloudhal_snapshot_checks_total` by outcome.
+  - `createSnapshot` takes `onto`, the snapshot it must land on, and throws `SnapshotMovedError` when that is no longer the newest.
+- 0d396f7: A snapshot now lands only while the one it was made from is still the site's newest, so a site's history is one line, also when many agents save at once (RFC-0059, amendment of 2026-12-28, phase B, #942). Before, two snapshots taken at the same moment shared a parent, and one of them could not be rolled back to. History that already forked keeps reading and rolling back as before.
+  
+  - A save that another snapshot overtakes tries again, or answers the snapshot that recorded its change. A tool call over MCP may therefore answer a snapshot another agent took; a node's history names whoever wrote each change. After two seconds of that, the snapshot is written anyway, and the next one puts the history right. `cloudhal_snapshot_contention_total` on `/api/metrics` counts these cases.
+  - New `SiteGraphStore.recordSave(siteId, input)` for the snapshot after an automatic save; `createSnapshot` always writes one of its own. New store option `snapshotWaits` for tests.
+  - Migration `0055_snapshot_recorder`, a table with at most one short-lived row per site. An older version keeps working on the migrated database.
+  - `cloudhal deploy`, and `cloudhal studio` and `cloudhal mcp` when they start, mark their sites as "anything may have changed", because an older version may have written to them.
+- Updated dependencies [1596cd5]
+- Updated dependencies [05966d9]
+- Updated dependencies [8904881]
+- Updated dependencies [19e1bb5]
+- Updated dependencies [d91ec8f]
+- Updated dependencies [f3437bd]
+- Updated dependencies [7c17561]
+- Updated dependencies [5b4148c]
+- Updated dependencies [7c40a2d]
+- Updated dependencies [2fa0865]
+- Updated dependencies [a4b117f]
+- Updated dependencies [3ef174e]
+- Updated dependencies [006d13c]
+- Updated dependencies [a626588]
+- Updated dependencies [913bdda]
+- Updated dependencies [8c0478d]
+- Updated dependencies [49c355e]
+- Updated dependencies [0be1683]
+- Updated dependencies [b202344]
+- Updated dependencies [e6ecdaa]
+- Updated dependencies [d8e7faa]
+- Updated dependencies [dbe8295]
+- Updated dependencies [0cb93b7]
+- Updated dependencies [0d396f7]
+- Updated dependencies [99e818d]
+- Updated dependencies [ba03d93]
+  - @cloudhal/astro-renderer@0.19.0
+  - @cloudhal/cloudflare@0.19.0
+  - @cloudhal/core-ts@0.19.0
+  - @cloudhal/comments@0.19.0
+  - @cloudhal/api@0.19.0
+  - @cloudhal/schedules@0.19.0
+  - @cloudhal/mcp-server@0.19.0
+  - @cloudhal/storage@0.19.0
+  - @cloudhal/core-contracts@0.19.0
+  - @cloudhal/forms@0.19.0
+  - @cloudhal/agent-runtime@0.19.0
+  - @cloudhal/analytics@0.19.0
+  - @cloudhal/release-verify@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes
