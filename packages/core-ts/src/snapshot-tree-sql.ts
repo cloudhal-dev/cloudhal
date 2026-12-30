@@ -209,10 +209,13 @@ export function bucketStatements(
   return statements;
 }
 
+/** What a snapshot row holds of its tree. */
+export type TreeColumns = Pick<BuiltTree, "root" | "tree" | "nodeCount" | "bodyBytes">;
+
 /** The snapshot row's tree columns, in the order `TREE_COLUMNS` names them. */
 export const TREE_COLUMNS = "root, tree, node_count, body_bytes";
 
-export function treeParams(built: BuiltTree | undefined): (string | number | null)[] {
+export function treeParams(built: TreeColumns | undefined): (string | number | null)[] {
   return built
     ? [built.root, built.tree, built.nodeCount, built.bodyBytes]
     : [null, null, null, null];
@@ -225,7 +228,7 @@ export function treeParams(built: BuiltTree | undefined): (string | number | nul
  */
 export function snapshotBody(
   snapshot: Omit<SnapshotV1, "nodes"> & Partial<Pick<SnapshotV1, "nodes">>,
-  built: BuiltTree | undefined,
+  built: TreeColumns | undefined,
 ): string {
   if (!built) {
     if (!snapshot.nodes) throw new Error(`snapshot ${snapshot.id} has neither a tree nor its refs`);

@@ -14,8 +14,9 @@
  * import in `sync-plan.ts` (its media ledger in `sync-ledger.ts`), and `restoreBundle` (a
  * snapshot's nodes as a bundle, for `cloudhal import --revert`) in `sync-restore.ts`; this module
  * re-exports the public parts. RFC-0059 §5.3 (#690): `@2` bundles are written by
- * `sync-export-trees.ts`, read back as `@1` by `sync-bundle-v1.ts`, and every added snapshot gets
- * its tree on import (`sync-import-trees.ts`); `sync-bundle-trees.ts` reads a bundle's records.
+ * `sync-export-trees.ts` and read a record at a time by `sync-import-bundle.ts`, and every added
+ * snapshot gets its tree on import (`sync-import-trees.ts`); `sync-bundle-trees.ts` reads a
+ * bundle's records.
  */
 
 import type { BlobStore, SqlDriver, SqlStatement } from "@cloudhal/storage";
@@ -58,6 +59,7 @@ export * from "./sync-bundle.ts";
 export {
   bundleRecords,
   bundleRowRefs,
+  freshRowReader,
   manifestOf,
   type RecordSource,
   treeFromRecords,

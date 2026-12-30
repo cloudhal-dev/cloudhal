@@ -105,7 +105,8 @@ export function gcImportSuite(ctx: SuiteContext): void {
       const hash = after?.hash ?? "";
       const key = nodeBodyKey(site.id, hash);
       await ctx.blobs().put(key, new TextEncoder().encode("{}"));
-      const statements = await importSnapshotStatements(pair(), bundle, new Set([s2.id]));
+      const added = new Set([s2.id]);
+      const { statements } = await importSnapshotStatements(pair(), bundle, added);
       return { site, s2, key, statements, front: frontOf(statements) };
     }
 

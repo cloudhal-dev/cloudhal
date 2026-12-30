@@ -10,6 +10,7 @@
 import type { NodeRef } from "@cloudhal/core-contracts";
 import { sha256Hex } from "./hash.ts";
 import {
+  byId,
   isLeaf,
   type LoadedTree,
   type Manifest,
@@ -150,6 +151,28 @@ export function treeRecordHashes(tree: LoadedTree): string[] {
   ];
 }
 
+/** A tree's leaves, each with its record's hash. */
+const leavesOf = (tree: LoadedTree) =>
+  [...tree.leaves].map(([key, refs]) => ({ hash: tree.leafHashes.get(key) as string, refs }));
+
+/**
+ * The refs of the `leaves` whose record is not in `seen`, in id order; `seen` then holds them.
+ * Snapshots share most of their records, so walking a history this way takes time near its distinct
+ * records.
+ */
+export function freshLeafRefs(
+  leaves: readonly { readonly hash: string; readonly refs: readonly TreeRef[] }[],
+  seen: Set<string>,
+): TreeRef[] {
+  const fresh = leaves.filter((l) => !seen.has(l.hash));
+  for (const l of fresh) seen.add(l.hash);
+  return fresh.flatMap((l) => l.refs).sort((a, b) => byId({ id: a[0] }, { id: b[0] }));
+}
+
+/** `freshLeafRefs` of a loaded tree. */
+export const freshTreeRefs = (tree: LoadedTree, seen: Set<string>): NodeRef[] =>
+  freshLeafRefs(leavesOf(tree), seen).map(toNodeRef);
+
 /** The hashes of a manifest's top level and, where `source` has them, of its sub-manifests. */
 export function manifestRecordHashes(manifest: Manifest, source?: RecordSource): string[] {
   const out: string[] = [];
@@ -177,6 +200,24 @@ export function bundleRowRefs(row: SnapshotRow | SnapshotTreeRow, source: Record
   return treeRefs(treeFromRecords(manifestOf(tree, `snapshot ${row.id}: tree`), source)).map(
     toNodeRef,
   );
+}
+
+/**
+ * Reads a bundle's rows one after another, each record once: a row's node refs in the records that
+ * no row read before it reached (a row without a tree: all of them), in id order. Throws, as
+ * `bundleRowRefs`, for a row that does not read.
+ */
+export function freshRowReader(
+  source: RecordSource,
+): (row: SnapshotRow | SnapshotTreeRow) => NodeRef[] {
+  const seen = new Set<string>();
+  const parsed: ParsedRecords = new Map();
+  return (row) => {
+    const tree = (row as Partial<SnapshotTreeRow>).tree;
+    if (typeof tree !== "string") return inlineNodes(row);
+    const manifest = manifestOf(tree, `snapshot ${row.id}: tree`);
+    return freshTreeRefs(treeFromRecords(manifest, source, parsed), seen);
+  };
 }
 
 /** Throws unless each record of `hashes` is the text its hash names; `checked` skips repeats. */

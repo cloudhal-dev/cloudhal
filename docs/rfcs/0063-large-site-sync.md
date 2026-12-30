@@ -1,6 +1,6 @@
 # RFC-0063: Moving a large site in pages
 
-- Status: phase 1 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11): it repairs backups that cannot be restored and edits that an import overwrites (#928). Phases 2 and 3 accepted (2026-12-30, by the coordinating agent session, under the same authority). Phase 2 is built (#979); §2 says what it does, and "Built" there where that differs from the proposal. Phase 4 waits for a measurement on a real D1.
+- Status: phase 1 accepted (2026-12-28, by the coordinating agent session, under the authority the owner delegated to it on 2026-12-11): it repairs backups that cannot be restored and edits that an import overwrites (#928). Phases 2 and 3 accepted (2026-12-30, by the coordinating agent session, under the same authority). Phase 2 is built (#979); §2 says what it does, and "Built" there where that differs from the proposal. Phase 3 is built (#980); see "Import by tree record" in §2. Phase 4 waits for a measurement on a real D1.
 - Author: Halil (Madraka), drafted with Claude · Date: 2026-12-28
 - Issue: #921 (found in #907).
 - Amends: RFC-0039 invariant 6 (one atomic batch of at most 1,000 statements), RFC-0059 §4.1a (which imports renew the hold) and §5.3 (how `pull` negotiates). Phase 4 would amend §4.1a again (how long an import holds off the sweep) and §5.3 for `push`.
@@ -93,9 +93,26 @@ When a pass finds no difference, every node was read before `T` and found unchan
 
 The history is every snapshot created up to `T`, and always the published one. Snapshots never change, so they need no second pass; only the last minute before `T` is read again, for rows that landed late. If the squash folds one while the export runs, its tree records may be gone: the CLI reads that row again and leaves it out, as today's export does. Takedowns are read last, and media they name are skipped.
 
-**`pull`** checks each page of bodies with the rules `importSite` has today (hash, contract, catalog, field types), stores them in the local blob store, and then calls `importSite` without them. `importSite` already accepts a bundle that leaves out bodies the target holds. The user's machine holds the current nodes and the tree records, not the history's bodies. `importSite` still expands each snapshot there until phase 3. A local site with other content is refused as today, but before the history is read.
+**`pull`** checks each page of bodies with the rules `importSite` has today (hash, contract, catalog, field types), stores them in the local blob store, and then calls `importSite` without them. `importSite` already accepts a bundle that leaves out bodies the target holds. The user's machine holds the current nodes and the tree records, not the history's bodies. `importSite` reads each of those records once, see below. A local site with other content is refused as today, but before the history is read.
 
 A pull that breaks off is started again by hand: the bodies it stored are not asked for a second time. The CLI does not repeat a failed request by itself.
+
+**Import by tree record** (phase 3, #980). `importSite` used to write each `@2` snapshot out as its full list of refs. Now it reads, hashes and checks each distinct record once (`sync-import-bundle.ts`), for `pull`, `push`, `copySite` and `cloudhal import` alike; the CLI's archive code reads a history the same way (`freshRefs`). `node_history` compares only the top-level buckets that differ from the parent's.
+
+- **Once per record:** what its text alone says. Its hash, its refs in id order and valid, which bucket its ids belong to, its count and bytes.
+- **Once per body:** that it is there, belongs to this site, and is the node its refs name. A body is one node, so two different refs to it are refused. A body the target already holds is read only when the target's `node_history` does not have it as that same node (`sync-held-bodies.ts`): not in an ordinary push, but once each after an import that broke off, and in a `pull`, on the user's own disk.
+- **Again for every snapshot:** the manifest against its root, every entry's key, count and bytes against the record it names, and the totals in the header and the columns.
+
+So a record that passed under one snapshot excuses nothing in the next. Three things that were accepted, or put right without a word, are refused now: totals or entries that do not match the records, a tree that is not the one its nodes build, and a ref to a body the target already holds that is another node's or, under the old global key (`nodes/<hash>.json`), another site's.
+
+A row without a tree (`@1`, or one that the source could not migrate) still carries its whole list, and is read one row at a time.
+
+*Measured* (Mac, Node 24, local SQLite, everything `importSite` does before it writes), extra heap at its highest:
+
+| Bundle | Before | Now |
+|---|---|---|
+| 2,000 nodes, 50 snapshots | 97 MB, 0.6 s | 27 MB, 0.2 s |
+| 4,000 nodes, 100 snapshots | 358 MB, 2.5 s | 44 MB, 0.5 s |
 
 ### 3. Writing in pages
 
@@ -223,7 +240,7 @@ One PR each. A counting test store records the calls, the largest result and the
 |---|---|---|---|
 | **1** | §1: no cap, the guard, the cheap probe | A 1,500-node archive goes out and back; an edit between plan and batch gives `409` and survives; `deploy` to a current Worker never calls `/bundle` | Revert; nothing stored changes |
 | **2** | §2: the reader, `pull`, the `413`; `exportSite` stops expanding every snapshot | Same maximum per request at both sizes; an edit, a create and a delete between pages; a squash in the middle; a cursor and a hash from another site | The Worker stops listing `sync` |
-| **3** | `importSite` checks `@2` history by tree record instead of expanding each snapshot | The existing import suites; an equivalence test against today's result; an edited record is refused | Revert; the stored rows are the same |
+| **3** | `importSite` checks `@2` history by tree record instead of expanding each snapshot | The existing import suites; the same rows, results and refusals as a frozen copy of the import before it; the refs read, counted at two sizes; each refusal with the bad snapshot after a good one that shares its records | Revert; the stored rows are the same |
 | **4** | §3: the tables, the routes, `push` | Same maximum per request at both sizes; a stop after every request, then a rerun that sends no object twice; each row of §4; every CLI and Worker pair | As phase 2 |
 
 Phase 4 starts only after the commit was measured on a real D1 with 3,000 and 10,000 long nodes. If 10,000 does not fit well inside 30 s, a *new* site can land in chunks with its site node last, the mirror of how a site is deleted: nothing lists it before then. An existing site keeps the measured limit.

@@ -31,10 +31,10 @@ import {
   type NodeRow,
   SITE_BUNDLE_FORMAT,
   type SiteBundleV1,
-  type SnapshotRow,
   type StoragePair,
 } from "./sync-bundle.ts";
 import { assertCatalog } from "./sync-catalog.ts";
+import { freshRowRefs, type ImportBundle, type ImportRow } from "./sync-import-bundle.ts";
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -137,7 +137,7 @@ function assertProjectRow(siteId: string, bundle: SiteBundleV1): void {
  * mutually exclusive, so a body cannot pass as another kind), whose columns agree with its body,
  * for this site only; the project row too (`assertProjectRow`).
  */
-async function assertValidRows(siteId: string, bundle: SiteBundleV1): Promise<void> {
+async function assertValidRows(siteId: string, bundle: ImportBundle): Promise<void> {
   for (const row of bundle.nodes) {
     if (!isNodeKind(row.kind)) throw new Error(`node ${row.id}: unknown kind ${row.kind}`);
     const kind: NodeKind = row.kind;
@@ -178,15 +178,18 @@ async function assertValidRows(siteId: string, bundle: SiteBundleV1): Promise<vo
       }
     }
   }
-  for (const row of bundle.snapshots) assertSnapshotRow(siteId, row);
+  const checked = new Set<string>();
+  for (const row of bundle.snapshots) assertSnapshotRow(siteId, row, checked);
   assertProjectRow(siteId, bundle);
 }
 
 /**
- * A snapshot row: a valid version 1 Snapshot (a v2 header travels only with its tree, in `@2`,
- * and `bundleAsV1` reads it back as v1; RFC-0059) of this site, whose columns agree with it.
+ * A snapshot row: a valid version 1 Snapshot (a v2 header travels only with its tree, in `@2`, and
+ * `readImportBundle` reads it as the v1 snapshot it names; RFC-0059) of this site, whose columns
+ * agree with it. The refs of a tree are checked a record at a time: `checked` holds the records
+ * whose refs passed under a row before this one.
  */
-function assertSnapshotRow(siteId: string, row: SnapshotRow): void {
+function assertSnapshotRow(siteId: string, row: ImportRow, checked: Set<string>): void {
   let body: { id?: string; siteId?: string; schemaVersion?: unknown };
   try {
     body = JSON.parse(row.body) as typeof body;
@@ -194,7 +197,7 @@ function assertSnapshotRow(siteId: string, row: SnapshotRow): void {
     throw new Error(`snapshot ${row.id}: body is not JSON`);
   }
   try {
-    assertValid("snapshot", body);
+    assertValid("snapshot", row.parts ? { ...body, nodes: freshRowRefs(row, checked) } : body);
   } catch {
     throw new Error(`snapshot ${row.id}: not a valid snapshot`);
   }
@@ -330,7 +333,7 @@ export async function assertSnapshotFieldTypes(
  * catalog does not know (kept).
  */
 export async function checkBundle(
-  bundle: SiteBundleV1,
+  bundle: ImportBundle,
   options: {
     readonly gates?: GateSupport | undefined;
     readonly fieldTypes?: FieldTypeSupport | undefined;
@@ -405,11 +408,6 @@ export function listedMedia(bundle: SiteBundleV1): {
         );
     }
   return { listed: [...listed.values()], purged };
-}
-
-/** A snapshot row's node refs; its body was validated as a snapshot (`checkBundle`). */
-export function snapshotRefs(row: SnapshotRow): NodeRef[] {
-  return (JSON.parse(row.body) as { nodes: NodeRef[] }).nodes;
 }
 
 /**

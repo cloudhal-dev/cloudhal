@@ -1,8 +1,7 @@
 /**
- * RFC-0059 3a-C (#786): the `cloudhal.site-bundle@2` import against the sweep. An `@2` bundle is
- * read as the `@1` it names (`bundleAsV1`) before any check, so its snapshot and bucket rows are
- * written by the same `importSnapshotStatements` as `@1`'s, behind the same front
- * (`gc/import-hold.ts`). These cases pin that on the real plan (`prepareImport`) and on
+ * RFC-0059 3a-C (#786): the `cloudhal.site-bundle@2` import against the sweep. Its
+ * snapshot and bucket rows are written by the same `importSnapshotStatements` as `@1`'s, behind the
+ * same front (`gc/import-hold.ts`). These cases pin that on the real plan (`prepareImport`) and on
  * `importSite`'s first batch: the hold keeps a sweep off the site between batches, a live sweep
  * lease refuses the import, and a body being collected stops it before any snapshot or bucket row.
  * Called by `describeSiteGraphStore` (better-sqlite3, D1, Durable Object SQLite).

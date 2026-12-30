@@ -19,7 +19,7 @@ import { canonicalJson, sha256Hex } from "./hash.ts";
 import { checkHosts, hostStatements, hostsOf, type SiteHost } from "./hosts.ts";
 import { importListStatements } from "./list-values/site-plan.ts";
 import { refsRebuild } from "./media/refs-rebuild.ts";
-import { headNodeBody, nodeBodyKey, readNodeBody } from "./node-bodies.ts";
+import { nodeBodyKey, readNodeBody } from "./node-bodies.ts";
 import {
   type FieldTypeSupport,
   REFERENCE_LISTINGS_VERSION,
@@ -35,7 +35,6 @@ import {
   type StoragePair,
   SyncConflictError,
 } from "./sync-bundle.ts";
-import { bundleAsV1 } from "./sync-bundle-v1.ts";
 import { assertSnapshotCatalog } from "./sync-catalog.ts";
 import {
   assertIdsFree,
@@ -44,9 +43,10 @@ import {
   assertTimeZone,
   checkBundle,
   listedMedia,
-  snapshotRefs,
 } from "./sync-checks.ts";
+import { assertHeldBodies, assertSnapshotsBacked, parseBody } from "./sync-held-bodies.ts";
 import { importHistoryStatements } from "./sync-history.ts";
+import { type NamedBody, namedBodies, readImportBundle } from "./sync-import-bundle.ts";
 import { foldedPointer, importSnapshotStatements } from "./sync-import-trees.ts";
 import { planLedger } from "./sync-ledger.ts";
 import {
@@ -161,9 +161,6 @@ export interface VerifiedBody {
   body: unknown;
 }
 
-/** Each bundle snapshot's node refs, parsed once. */
-type SnapshotRefs = { id: string; refs: NodeRef[] }[];
-
 const HASH = /^[0-9a-f]{64}$/;
 
 /** The content the target's ledger has taken down. */
@@ -201,6 +198,15 @@ async function mediaOnTarget(
 }
 
 /**
+ * Not every body the target holds is read (`assertHeldBodies`), but a body is one node: with two
+ * different refs to it at least one is wrong.
+ */
+function assertOneNode(hash: string, named: NamedBody | undefined): void {
+  if (named && named.refs.length > 1)
+    throw new Error(`blob ${hash} is named as two different nodes`);
+}
+
+/**
  * The node bodies the target's site key lacks, each verified against its content hash and
  * validated as the node of every snapshot ref to it (`assertNodeBody`, invariant 2). A body the
  * site key holds is the target's own and is neither read from the bundle nor written; one held
@@ -209,44 +215,33 @@ async function mediaOnTarget(
 async function bodiesToWrite(
   to: StoragePair,
   bundle: SiteBundleV1,
-  snapshots: SnapshotRefs,
+  named: ReadonlyMap<string, NamedBody>,
 ): Promise<{ blobs: VerifiedBody[]; held: string[] }> {
-  // The distinct refs to each body (most bodies appear in many snapshots).
-  const refs = new Map<string, Map<string, NodeRef>>();
-  for (const s of snapshots)
-    for (const r of s.refs) {
-      const forBody = refs.get(r.hash) ?? new Map<string, NodeRef>();
-      forBody.set(`${r.kind}\u0000${r.id}\u0000${r.rev}`, r);
-      refs.set(r.hash, forBody);
-    }
   const out: VerifiedBody[] = [];
   const held: string[] = [];
   for (const [hash, text] of Object.entries(bundle.blobs).sort(([a], [b]) => a.localeCompare(b))) {
     if (!HASH.test(hash)) throw new Error(`invalid blob hash ${hash}`);
     // RFC-0059 3a-B2: held means under the site key; a global-only body is verified and written.
     if (await to.blobs.head(nodeBodyKey(bundle.siteId, hash))) {
+      assertOneNode(hash, named.get(hash));
       held.push(hash);
       continue;
     }
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      // Never the parser's message: it can quote the body.
-      throw new Error(`blob ${hash} is not JSON`);
-    }
+    const body = parseBody(hash, text);
     if ((await sha256Hex(canonicalJson(body))) !== hash)
       throw new Error(`blob ${hash} does not match its content`);
-    assertNodeBody(bundle.siteId, hash, body, [...(refs.get(hash)?.values() ?? [])]);
+    assertNodeBody(bundle.siteId, hash, body, named.get(hash)?.refs);
     out.push({ hash, text, body });
   }
   // #876: the bodies `copySite` left out because the target holds them, for the same re-check.
-  for (const hash of refs.keys())
+  for (const [hash, body] of named)
     if (
       !Object.hasOwn(bundle.blobs, hash) &&
       (await to.blobs.head(nodeBodyKey(bundle.siteId, hash)))
-    )
+    ) {
+      assertOneNode(hash, body);
       held.push(hash);
+    }
   return { blobs: out, held };
 }
 
@@ -282,26 +277,6 @@ async function heldSiteBodies(
     }
   }
   return out;
-}
-
-/** Every snapshot must be fully backed by blobs: the bundle's or the target's. */
-async function assertSnapshotsBacked(
-  to: StoragePair,
-  bundle: SiteBundleV1,
-  snapshots: SnapshotRefs,
-): Promise<void> {
-  // Each body once: most are in many snapshots, and a pull in pages leaves all of them out.
-  const backed = new Set<string>();
-  for (const snap of snapshots)
-    for (const n of snap.refs) {
-      if (backed.has(n.hash)) continue;
-      if (
-        !Object.hasOwn(bundle.blobs, n.hash) &&
-        !(await headNodeBody(to.blobs, bundle.siteId, n.hash))
-      )
-        throw new Error(`snapshot ${snap.id} references a missing blob ${n.hash}`);
-      backed.add(n.hash);
-    }
 }
 
 /** Snapshots are immutable: only the missing ones are inserted. */
@@ -463,6 +438,10 @@ async function takedownsOnTarget(
   return { listed: purged.length, bytesHere, recorded };
 }
 
+/** The bodies that a snapshot names as a node of `kind`. */
+const hashesOf = (named: ReadonlyMap<string, NamedBody>, kind: NodeRef["kind"]) =>
+  new Set([...named].flatMap(([hash, b]) => (b.refs.some((r) => r.kind === kind) ? [hash] : [])));
+
 /** Every check and target read of an import, in `importSite`'s order; nothing is written. */
 export async function prepareImport(
   to: StoragePair,
@@ -471,8 +450,8 @@ export async function prepareImport(
 ): Promise<{ plan: ImportPlan; writes: ImportWrites }> {
   const mode = options.mode ?? "bootstrap";
   assertNodeCount(input.siteId, input.nodes);
-  // RFC-0059 §5.3: an `@2` bundle is read as the `@1` it names, so every check sees one shape.
-  const bundle = await bundleAsV1(input);
+  // RFC-0063 phase 3: an `@2` bundle's trees stay trees, each of their records read once.
+  const bundle = await readImportBundle(input);
   const { siteId } = bundle;
   const { siteRow, unknownBlocks } = await checkBundle(bundle, options);
   await assertTimeZone(to, siteId, bundle);
@@ -482,34 +461,37 @@ export async function prepareImport(
   const hosts = hostsOf(JSON.parse(siteRow.body) as Site);
   await checkHosts(to.sql, hosts);
   await assertIdsFree(to, bundle);
-  const refs = bundle.snapshots.map((s) => ({ id: s.id, refs: snapshotRefs(s) }));
-  const { blobs, held: heldBodies } = await bodiesToWrite(to, bundle, refs);
+  const named = namedBodies(bundle.snapshots);
+  const { blobs, held: heldBodies } = await bodiesToWrite(to, bundle, named);
   // RFC-0045 §1: the site bodies of snapshots too, once verified, and the held ones they name.
-  const siteHashes = new Set(
-    refs.flatMap((s) => s.refs.filter((r) => r.kind === "site").map((r) => r.hash)),
-  );
+  const siteHashes = hashesOf(named, "site");
   const snapshots = await snapshotsToAdd(to, bundle);
   const added = new Set(snapshots.ids);
-  const newSiteHashes = new Set(
-    refs
-      .filter((s) => added.has(s.id))
-      .flatMap((s) => s.refs.filter((r) => r.kind === "site").map((r) => r.hash)),
-  );
-  const held = await heldSiteBodies(to, newSiteHashes, {
+  const newRows = bundle.snapshots.filter((s) => added.has(s.id));
+  const held = await heldSiteBodies(to, hashesOf(namedBodies(newRows), "site"), {
     written: blobs,
     support: options.fieldTypes,
     siteId,
   });
   await assertSnapshotFieldTypes(siteId, [...blobs, ...held], siteHashes, options.fieldTypes);
-  // RFC-0051 §3: the page, entry and site bodies written, against the target's catalog.
-  const kinds = new Map(refs.flatMap((s) => s.refs.map((r) => [r.hash, r.kind] as const)));
+  // RFC-0051 §3: the page, entry and site bodies written, against the target's catalog. Each is
+  // one node (`bodiesToWrite`), so its first ref has its kind.
+  const kinds = new Map([...named].map(([hash, b]) => [hash, b.refs[0]?.kind ?? ""]));
   const snapshotUnknown = await assertSnapshotCatalog(siteId, blobs, kinds, options.catalog);
   const unknown = [...new Set([...unknownBlocks, ...snapshotUnknown])].sort();
-  await assertSnapshotsBacked(to, bundle, refs);
+  const underSiteKey = new Set(heldBodies);
+  await assertSnapshotsBacked(to, bundle, named, underSiteKey);
   const project = await projectToAdd(to, bundle);
   const changes = await nodeChanges(to, bundle, mode, options);
   const folded = await foldedPointer(to, bundle, publishedOf(changes, siteId));
-  const snapshotWrites = await importSnapshotStatements(to, bundle, added, folded);
+  const writing = bundle.snapshots.filter((s) => added.has(s.id) || s.id === folded);
+  await assertHeldBodies(to, siteId, namedBodies(writing), underSiteKey);
+  const { statements: snapshotWrites, written } = await importSnapshotStatements(
+    to,
+    bundle,
+    added,
+    folded,
+  );
   // RFC-0042 §4: the list values start over with the node set (rebuilt after the batch).
   const at = new Date().toISOString();
   const lists = await importListStatements(siteId, changes.rows, at);
@@ -543,7 +525,7 @@ export async function prepareImport(
       blobs,
       held: heldBodies,
       snapshots: snapshotWrites,
-      history: await importHistoryStatements(to, bundle, snapshots.ids),
+      history: await importHistoryStatements(to, bundle, snapshots.ids, written),
       ...nodes,
       ledger,
       takedowns,
