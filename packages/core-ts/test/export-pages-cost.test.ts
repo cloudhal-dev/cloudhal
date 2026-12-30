@@ -6,7 +6,13 @@
 import type { Page } from "@cloudhal/core-contracts";
 import { onMiniflare } from "@cloudhal/storage/testing";
 import { afterAll, describe, expect, it } from "vitest";
-import { PAGE_LIMITS, type PageLimits } from "../src/export-pages/index.ts";
+import {
+  type BundleLimits,
+  bundleOverLimit,
+  CLOUDFLARE_LIMITS,
+  PAGE_LIMITS,
+  type PageLimits,
+} from "../src/export-pages/index.ts";
 import { seedStarterSite } from "../src/seed.ts";
 import { SiteGraphStore } from "../src/store.ts";
 import { exportSite, importSite } from "../src/sync.ts";
@@ -60,6 +66,14 @@ function costSuite(label: string, factory: StoreFactory): void {
         expect(result.nodes.inserted).toBe(bundle.nodes.length);
         expect(result.snapshots).toBe(size.snapshots);
         seen.push({ max: { ...max }, requests: requests() });
+        // Today's bundle still carries this site, so nothing refuses it; a Free Worker's calls would.
+        const refused = (limits?: BundleLimits) =>
+          bundleOverLimit(sql, site.id, "cloudhal.site-bundle@1", limits);
+        expect(await refused()).toBeUndefined();
+        expect(await refused({ ...CLOUDFLARE_LIMITS, calls: 1_000 })).toBe(
+          `${bundle.nodes.length} nodes in one snapshot`,
+        );
+        expect(await refused({ ...CLOUDFLARE_LIMITS, memoryBytes: 1_000 })).toMatch(/^over /);
         // The dearest objects are the ones that are nowhere: both keys of each are looked up.
         const nowhere = Array.from({ length: LIMITS.rows }, (_, i) => String(i).padStart(64, "0"));
         await pages.objects({ buckets: [], bodies: nowhere });
