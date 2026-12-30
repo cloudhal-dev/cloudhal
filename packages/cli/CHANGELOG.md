@@ -1,5 +1,27 @@
 # @cloudhal/cli
 
+## 0.21.0
+
+### Patch Changes
+
+- 87cfd7c: `cloudhal deploy` no longer replaces the secrets of a running deployment when the project has no matching `.cloudhal/deploy/secrets.json`, for example a clone into which the site was imported. It now stops before it changes anything and says how to go on. New: `cloudhal deploy --keep-secrets`, for when that file is lost, leaves the secrets on the Workers and makes only a new deployment token.
+- Updated dependencies [ceb3798]
+- Updated dependencies [62fe0b4]
+- Updated dependencies [3508af7]
+  - @cloudhal/api@0.21.0
+  - @cloudhal/storage@0.21.0
+  - @cloudhal/core-ts@0.21.0
+  - @cloudhal/astro-renderer@0.21.0
+  - @cloudhal/cloudflare@0.21.0
+  - @cloudhal/agent-runtime@0.21.0
+  - @cloudhal/analytics@0.21.0
+  - @cloudhal/comments@0.21.0
+  - @cloudhal/forms@0.21.0
+  - @cloudhal/mcp-server@0.21.0
+  - @cloudhal/schedules@0.21.0
+  - @cloudhal/core-contracts@0.21.0
+  - @cloudhal/release-verify@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes
