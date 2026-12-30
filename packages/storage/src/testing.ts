@@ -365,7 +365,7 @@ export function createTableReset(): TableReset {
 }
 
 /** Every table a reset empties: not SQLite's, D1's, `_migrations` or an FTS5 shadow table. */
-async function listResetTables(driver: SqlDriver): Promise<string[]> {
+export async function listResetTables(driver: SqlDriver): Promise<string[]> {
   const all = await driver.all<{ name: string; sql: string | null }>(
     "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> '_migrations'",
   );

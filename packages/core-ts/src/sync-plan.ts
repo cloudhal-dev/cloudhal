@@ -173,9 +173,9 @@ async function takenDown(to: StoragePair, siteId: string): Promise<ReadonlySet<s
 }
 
 /** The listed media against the target's blob store and ledger; missing ones throw unless `report`. */
-async function mediaOnTarget(
+export async function mediaOnTarget(
   to: StoragePair,
-  bundle: SiteBundleV1,
+  bundle: Pick<SiteBundleV1, "siteId" | "nodes" | "media" | "purged">,
   options: { report: boolean; down: ReadonlySet<string> },
 ): Promise<ImportPlan["media"]> {
   const { listed, purged } = listedMedia(bundle);
@@ -292,9 +292,9 @@ async function snapshotsToAdd(to: StoragePair, bundle: SiteBundleV1): Promise<{ 
 }
 
 /** The project row is inserted when missing, never overwritten. */
-async function projectToAdd(
+export async function projectToAdd(
   to: StoragePair,
-  bundle: SiteBundleV1,
+  bundle: Pick<SiteBundleV1, "project">,
 ): Promise<SqlStatement | undefined> {
   const p = bundle.project;
   if (!p || (await to.sql.get("SELECT id FROM projects WHERE id = ?", [p.id]))) return undefined;

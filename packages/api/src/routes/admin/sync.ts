@@ -4,18 +4,19 @@
  * `cloudhal.site-bundle@2` only when it is listed, so an older server keeps getting `@1`. With
  * `?siteId=` it also says `snapshots: "tree/1"` once every snapshot row of that site has a tree and
  * stores its header only (RFC-0059 §6.3, #685, `snapshotFormat`). `sync` says that it also gives a
- * site out in pages (RFC-0063 §2, `export.ts`), and how large they are.
+ * site out in pages (RFC-0063 §2, `export.ts`), and how large they are; `sync.imports` that it takes
+ * one in pages (§3, `import.ts`).
  */
 
 import {
   bundleOverLimit,
   bundleTooLarge,
   exportSite,
-  InvariantError,
+  IMPORT_PAGES_VERSION,
   importSite,
-  isGcGuardError,
   isHostname,
   isSiteBundleFormat,
+  MAX_STAGED_NODES,
   mediaBlobKey,
   normalizeHostname,
   PAGE_LIMITS,
@@ -25,17 +26,17 @@ import {
   type SiteBundleFormat,
   type SiteGraphStore,
   SYNC_PAGES_VERSION,
-  SyncConflictError,
   snapshotFormat,
   tellChangedNodes,
   withPrimaryDomain,
 } from "@cloudhal/core-ts";
-import { ReleaseService, releaseSummary } from "@cloudhal/core-ts/releases";
 import { BlobIntegrityError, readAllBytes } from "@cloudhal/storage";
 import { Hono } from "hono";
 import type { Env } from "../../context.ts";
 import { badRequest } from "../../errors.ts";
 import { param } from "../../params.ts";
+import { importGates, importRefusal } from "./import-gates.ts";
+import { clearReleases } from "./open-releases.ts";
 import type { AdminDeps } from "./shared.ts";
 import { OPERATOR_ACTOR } from "./shared.ts";
 
@@ -43,26 +44,13 @@ import { OPERATOR_ACTOR } from "./shared.ts";
 const MAX_MEDIA_PUT = 100 * 1024 * 1024;
 
 /** Bundle export/import, primary domain, media blobs. */
-/**
- * Refusals a push answers with their own code and details instead of 400 bad_request (RFC-0008:
- * 409 gates_unsupported, 400 invalid_availability; RFC-0045: 409 fields_unsupported and, Amended
- * in 8, 409 reference_listings_unsupported, each with its issues; RFC-0063 §1: 409 site_changed,
- * with the nodes edited while the push was applied).
- */
-const KEPT_CODES: ReadonlySet<string> = new Set([
-  "gates_unsupported",
-  "invalid_availability",
-  "fields_unsupported",
-  "reference_listings_unsupported",
-  "catalog_unsupported",
-  "site_changed",
-]);
-
 function featuresOf({ pageLimits = PAGE_LIMITS }: AdminDeps) {
   const sync = {
     version: SYNC_PAGES_VERSION,
     pageBytes: pageLimits.bytes,
     pageRows: pageLimits.rows,
+    // RFC-0063 §3: it also takes a site in pages, of at most so many changed nodes.
+    imports: { version: IMPORT_PAGES_VERSION, refs: pageLimits.refs, nodes: MAX_STAGED_NODES },
   };
   return { bundles: [...SITE_BUNDLE_FORMATS], sync };
 }
@@ -166,32 +154,9 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
       // RFC-0008 §16: a replaced graph would invalidate open releases' pins.
       const store = c.get("store");
       if (await store.getSite(bundle.siteId)) {
-        const releases = new ReleaseService({ graph: store, sql: storage.sql });
-        const open = await releases.openReleases(bundle.siteId);
-        if (open.length > 0) {
-          if (c.req.query("cancelSchedules") !== "1")
-            return c.json(
-              {
-                error: "schedules_pending",
-                message: `the site has ${open.length} open release(s); cancel them first or push with --cancel-schedules`,
-                details: { releases: open.map(releaseSummary) },
-              },
-              409,
-            );
-          if (open.some((r) => r.state === "running"))
-            return c.json(
-              {
-                error: "schedules_running",
-                message: "a release is being published right now; push again in a minute",
-              },
-              409,
-            );
-          for (const r of open)
-            await releases.cancel(bundle.siteId, r.id, {
-              expectedRev: r.rev,
-              by: OPERATOR_ACTOR,
-            });
-        }
+        const cancel = c.req.query("cancelSchedules") === "1";
+        const refused = await clearReleases(c, deps, { siteId: bundle.siteId, cancel });
+        if (refused) return refused;
       }
       try {
         const before = (await store.getSite(bundle.siteId))?.publishedSnapshotId;
@@ -200,12 +165,7 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
           mode,
           // Publishing is Studio's (an approved publish or rollback); a push never moves it back.
           published: "target",
-          gates: { enforced: (siteId) => store.gatesEnforced(siteId) },
-          // RFC-0045 §1: the types only where the store's renderer reads them (`fields: 2`).
-          fieldTypes: store.fieldTypes,
-          // RFC-0051 §3: against the site Worker's catalog; a missing built-in refuses (409).
-          catalog: store,
-          actor: OPERATOR_ACTOR,
+          ...importGates(store),
         });
         await told();
         const after = await store.getSite(bundle.siteId);
@@ -214,16 +174,7 @@ export function syncAdminRoutes(deps: AdminDeps): Hono<Env> {
           await store.notifyPublished(after, before);
         return c.json(result);
       } catch (e) {
-        if (e instanceof SyncConflictError)
-          return c.json(
-            { error: "conflict", message: e.message, details: { differing: e.differing } },
-            409,
-          );
-        if (e instanceof InvariantError && KEPT_CODES.has(e.code)) throw e;
-        // RFC-0059 3a-C: the sweep's guard refused the import; the error handler answers 409 gc_in_progress.
-        if (isGcGuardError(e)) throw e;
-        if (e instanceof Error) throw badRequest(e.message);
-        throw e;
+        return importRefusal(c, e);
       }
     });
 }

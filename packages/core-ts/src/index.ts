@@ -104,6 +104,8 @@ export { heapBytes, sampledHeapBytes } from "./heap-size.ts";
 export type { NodeHold } from "./holds.ts";
 export * from "./hosts.ts";
 export * from "./ids.ts";
+// RFC-0063 §3 (#986): a site written in pages (`/api/admin/sites/:id/imports`, `cloudhal push`).
+export * from "./import-pages/index.ts";
 export * from "./index-scopes.ts";
 export {
   type LinkTarget,

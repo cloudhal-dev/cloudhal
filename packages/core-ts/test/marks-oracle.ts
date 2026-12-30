@@ -172,11 +172,16 @@ class Views {
   }
 }
 
-/** `sql` with the oracle after every `run`, `batch` and `exec`; what it finds goes to `found`. */
+/**
+ * `sql` with the oracle after every `run`, `batch` and `exec`; what it finds goes to `found`. On D1,
+ * which refuses TEMP tables, only passed on: the suites' SQLite halves ask.
+ */
 export function watchMarks(sql: SqlDriver, found: (violation: string) => void): SqlDriver {
+  const watches = sql.name === "better-sqlite3";
   let on = false;
   const views = new Views(sql);
   const check = async (what: () => string): Promise<void> => {
+    if (!watches) return;
     if (!on) {
       if (!(await sql.get("SELECT 1 FROM sqlite_master WHERE name = 'site_dirty'"))) return;
       await sql.exec(WATCH);
@@ -219,7 +224,7 @@ export function watchMarks(sql: SqlDriver, found: (violation: string) => void): 
     get: <T extends Record<string, unknown>>(q: string, p?: readonly SqlValue[]) =>
       sql.get<T>(q, p),
     async all<T extends Record<string, unknown>>(q: string, p?: readonly SqlValue[]) {
-      await views.take(q);
+      if (watches) await views.take(q);
       return sql.all<T>(q, p);
     },
     async run(q: string, p?: readonly SqlValue[]) {

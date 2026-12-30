@@ -26,8 +26,8 @@ const WRITERS: Record<string, { readonly statements: number; readonly mark: stri
     mark: "the insert and the update inside a `NodeWrite`",
   },
   "packages/core-ts/src/sync-nodes.ts": {
-    statements: 2,
-    mark: "an import replaces every node: `replaceNodes` adds the whole-site mark",
+    statements: 4,
+    mark: "an import replaces every node (`replaceNodes`), or puts its staged ones in place (`placeStagedNodes`): both add the whole-site mark",
   },
 };
 

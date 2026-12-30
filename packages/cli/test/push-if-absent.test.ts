@@ -176,7 +176,7 @@ describe("pushSite({ ifAbsent }) after a deploy", () => {
     expect((await store.getSite(siteId))?.id).toBe(siteId);
     expect(await push(f)).toEqual({ pushed: false, message: "already deployed" });
     expect(calls.filter((c) => c === `GET /api/admin/sites/${siteId}/bundle`)).toEqual([]);
-    expect(calls.filter((c) => c.startsWith("PUT") && c.endsWith("/bundle"))).toHaveLength(1);
+    expect(calls.filter((c) => c.endsWith("/commit"))).toHaveLength(1);
     await sql.close();
   });
 

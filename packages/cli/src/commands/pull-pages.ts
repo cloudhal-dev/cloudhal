@@ -1,16 +1,20 @@
 /**
  * A deployment's site in pages over HTTP (RFC-0063 §2, #979): core-ts's `SitePages`, asked of
  * `/api/admin/sites/:id/export` with the deployment token. What the pages hold is checked where it
- * is used (`pullPages`, `importSite`); here only that an answer is a page at all.
+ * is used (`pullPages`, `importSite`); here only that an answer is a page at all. `cloudhal push`
+ * reads with it what the deployment has.
  */
 import type { PageMark, PageQuery, SitePages } from "@cloudhal/core-ts";
-import { brief } from "./sync.ts";
+import { brief } from "./push-answers.ts";
 
 export interface PagesSource {
   /** `…/api/admin/sites/<id>/` */
   readonly url: URL;
   readonly auth: Record<string, string>;
   readonly fetch: typeof fetch;
+  /** What asks, and what to say after it failed (default: `cloudhal pull`). */
+  readonly for?: "push";
+  readonly unchanged?: string;
 }
 
 const UNCHANGED = "The local site is unchanged; run `cloudhal pull` again to go on.";
@@ -31,6 +35,7 @@ const isObjects = (v: Record<string, unknown>): boolean => {
 };
 
 export function httpPages(from: PagesSource): SitePages {
+  const { for: command = "pull", unchanged = UNCHANGED } = from;
   async function ask<T extends PageMark>(
     what: string,
     is: (answer: Record<string, unknown>) => boolean,
@@ -50,9 +55,10 @@ export function httpPages(from: PagesSource): SitePages {
       status = res.status;
       text = await res.text();
     } catch (e) {
-      throw new Error(`pull stopped: ${(e as Error).message}. ${UNCHANGED}`);
+      throw new Error(`${command} stopped: ${(e as Error).message}. ${unchanged}`);
     }
-    if (status !== 200) throw new Error(`pull failed (${status}): ${brief(text)}\n${UNCHANGED}`);
+    if (status !== 200)
+      throw new Error(`${command} failed (${status}): ${brief(text)}\n${unchanged}`);
     let answer: Record<string, unknown> | null = null;
     try {
       answer = JSON.parse(text) as Record<string, unknown> | null;
@@ -60,7 +66,9 @@ export function httpPages(from: PagesSource): SitePages {
       // Not JSON: said below.
     }
     if (!answer || !isMark(answer) || !is(answer))
-      throw new Error(`pull failed: the deployment's answer is not a page of a site. ${UNCHANGED}`);
+      throw new Error(
+        `${command} failed: the deployment's answer is not a page of a site. ${unchanged}`,
+      );
     return answer as unknown as T;
   }
 

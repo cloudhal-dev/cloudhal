@@ -150,6 +150,9 @@ export const INVARIANT_STATUS: Record<InvariantCode, 400 | 403 | 409 | 410 | 415
   snapshot_squashed: 409,
   // RFC-0063 §1: a push whose site was edited while it was applied (`details.nodes`, `total`)
   site_changed: 409,
+  // RFC-0063 §4: a push in pages that another one replaced, or that paused for over an hour
+  import_replaced: 409,
+  import_expired: 409,
   reserved_key: 400,
   immutable_field: 400,
   primary_not_assigned: 422,

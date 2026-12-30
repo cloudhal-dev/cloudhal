@@ -1,6 +1,7 @@
 /** Shared by the suites of an import that reads tree records (RFC-0063 phase 3, #980). */
 import type { NodeRef, SnapshotV1 } from "@cloudhal/core-contracts";
 import type { SqlDriver } from "@cloudhal/storage";
+import { listResetTables } from "@cloudhal/storage/testing";
 import { canonicalJson, sha256Hex } from "../src/hash.ts";
 import { TREE_FORMAT, type TreeEntry, type TreeRef } from "../src/snapshot-tree.ts";
 import type { SiteBundleV2, SnapshotTreeRow, StoragePair } from "../src/sync.ts";
@@ -9,15 +10,26 @@ import { manifestOf } from "../src/sync.ts";
 /** What two stores cannot have in common: their tokens, and when they were made. */
 const OWN = new Set(["lease_token", "op_id", "site_dirty.hash", "organization.createdAt"]);
 
-/** Every row of every table and every blob, as text. */
+/** Those of `tables` that have a row: most have none, and each is a round trip on Miniflare's D1. */
+async function filled(sql: SqlDriver, tables: readonly string[]): Promise<string[]> {
+  const out: string[] = [];
+  // D1 gives at most 100 columns.
+  for (let i = 0; i < tables.length; i += 50) {
+    const some = tables.slice(i, i + 50);
+    const row = await sql.get(
+      `SELECT ${some.map((t) => `EXISTS (SELECT 1 FROM "${t}") AS "${t}"`).join(", ")}`,
+    );
+    out.push(...some.filter((t) => row?.[t] === 1));
+  }
+  return out;
+}
+
+/** Every row of every table and every blob, as text; not SQLite's, D1's or a search index's own. */
 export async function everything(to: StoragePair): Promise<Record<string, string[]>> {
-  const tables = await to.sql.all<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
-  );
+  const tables = (await listResetTables(to.sql)).sort();
   const out: Record<string, string[]> = {};
-  for (const { name } of tables) {
+  for (const name of await filled(to.sql, tables)) {
     const rows = await to.sql.all(`SELECT * FROM "${name}"`);
-    if (rows.length === 0) continue;
     out[name] = rows
       .map((r) =>
         JSON.stringify(Object.entries(r).filter(([c]) => !OWN.has(c) && !OWN.has(`${name}.${c}`))),

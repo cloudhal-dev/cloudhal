@@ -14,6 +14,7 @@
  * rule 4). Worker-safe.
  */
 import type { BlobStore, SqlDriver } from "@cloudhal/storage";
+import { dropImports } from "../import-pages/drop.ts";
 import { collectMediaGarbage } from "../media-gc.ts";
 import { endQuarantine, type GcObjectKind } from "./marks.ts";
 import { describeGcModes, GC_DEFAULT_MODES, type GcModes, type GcPhase } from "./mode.ts";
@@ -29,6 +30,7 @@ import {
   type GcReport,
   type GcStateRow,
   type GcStep,
+  leased,
   pickSite,
   releaseStatement,
   saveStatement,
@@ -99,6 +101,8 @@ export async function runGc(o: GcRunOptions): Promise<GcRunResult> {
   if (!(await takeLease(sql, siteId, { token, now, until })))
     return { siteId, busy: true, more: true, statements: meter.statements };
   try {
+    // Before anything is deleted: an import that could still name it is over once this has the lease.
+    if (state.staged) await sql.batch(dropImports(siteId, leased(siteId, token)));
     const pass = await resumePass({ sql, siteId, token, now, modes, state });
     if (pass.skipped) {
       await sql.batch([finishStatement(siteId, token, { now, report: pass.report })]);

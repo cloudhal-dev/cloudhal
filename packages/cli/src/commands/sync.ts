@@ -1,7 +1,8 @@
 /**
  * `cloudhal push`: moves the site from the local project to its Cloudflare deployment through the
- * admin Worker (`/api/admin/sites/:id/bundle`, deployment token), and what it shares with
- * `cloudhal pull` (`pull.ts`).
+ * admin Worker (deployment token), and what it shares with `cloudhal pull` (`pull.ts`). In pages
+ * when the deployment lists that it takes them (RFC-0063 §3, `push-pages.ts`), so its size does not
+ * matter; else as one bundle (`/api/admin/sites/:id/bundle`).
  *
  * The bundle format is negotiated (RFC-0059 §5.3, #690): `cloudhal.site-bundle@2` is sent and
  * asked for only when the deployment's `GET /api/admin/features` lists it; a deployment from
@@ -11,17 +12,21 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   exportSite,
-  mediaBlobKey,
+  IMPORT_PAGES_VERSION,
   SITE_BUNDLE_FORMAT,
   SITE_BUNDLE_FORMAT_V2,
-  type SiteBundle,
   type SiteBundleFormat,
   SYNC_PAGES_VERSION,
   withPrimaryDomain,
 } from "@cloudhal/core-ts";
-import { openLocalStore } from "@cloudhal/core-ts/local";
+import { type LocalStore, openLocalStore } from "@cloudhal/core-ts/local";
 import { CLI_ACTOR } from "../cli-actor.ts";
 import { readProjectConfig } from "../config.ts";
+import { alreadyHasSite, brief, explained, PushRefusedError } from "./push-answers.ts";
+import { type Deployed, uploadMedia } from "./push-media.ts";
+import { type ImportFeatures, pushInPages } from "./push-pages.ts";
+
+export { brief } from "./push-answers.ts";
 
 export interface SyncOptions {
   readonly projectDir: string;
@@ -37,15 +42,6 @@ export interface SyncOptions {
   readonly log?: (line: string) => void;
   /** Injected in tests. */
   readonly fetch?: typeof fetch;
-}
-
-/** Error bodies may be HTML pages (e.g. a not-yet-live workers.dev host); keep messages short. */
-export function brief(body: string): string {
-  const text = body
-    .replace(/<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>|<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }
 
 /** The deployment's admin Worker and its operator token (from `cloudhal deploy`'s state). */
@@ -128,11 +124,18 @@ export interface SyncFeatures {
   readonly format: SiteBundleFormat;
   /** It gives a site out in pages: the most objects one request may ask for. */
   readonly pages?: { readonly objects: number };
+  /** It takes a site in pages, of these sizes (RFC-0063 §3). */
+  readonly imports?: ImportFeatures;
+  /** The deployment gave no answer: it may well be able to do more than this says. */
+  readonly failed?: string;
 }
+
+const isLimit = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
 
 /**
  * The bundle format to use with the deployment: `@2` when its features answer lists it, else `@1`
- * (an older admin Worker has no `/api/admin/features`; any failure to read it means `@1`). Pages
+ * (an older admin Worker has no `/api/admin/features`; any failure to read it means `@1`, and says
+ * so in `failed`). Pages
  * only of the version this CLI reads.
  */
 export async function syncFeatures(
@@ -140,49 +143,72 @@ export async function syncFeatures(
   url: URL,
   auth: Record<string, string>,
 ): Promise<SyncFeatures> {
+  let res: Response;
   try {
-    const res = await f(new URL("/api/admin/features", url), { headers: auth });
-    if (!res.ok) return { format: SITE_BUNDLE_FORMAT };
+    res = await f(new URL("/api/admin/features", url), { headers: auth });
+  } catch (e) {
+    return { format: SITE_BUNDLE_FORMAT, failed: `(${(e as Error).message})` };
+  }
+  if (res.status === 404) return { format: SITE_BUNDLE_FORMAT };
+  if (!res.ok) return { format: SITE_BUNDLE_FORMAT, failed: `(${res.status})` };
+  try {
     const { bundles, sync } = ((await res.json()) as { features: Record<string, unknown> })
       .features;
     const format =
       Array.isArray(bundles) && bundles.includes(SITE_BUNDLE_FORMAT_V2)
         ? SITE_BUNDLE_FORMAT_V2
         : SITE_BUNDLE_FORMAT;
-    const { version, pageRows } = (sync ?? {}) as { version?: unknown; pageRows?: unknown };
-    const paged = version === SYNC_PAGES_VERSION && Number.isSafeInteger(pageRows);
-    return paged && (pageRows as number) > 0
-      ? { format, pages: { objects: pageRows as number } }
-      : { format };
+    const pages = (sync ?? {}) as Record<string, unknown>;
+    const { pageBytes: bytes, pageRows: rows } = pages;
+    if (pages.version !== SYNC_PAGES_VERSION || !isLimit(rows)) return { format };
+    const { version, refs, nodes } = (pages.imports ?? {}) as Record<string, unknown>;
+    const takes = version === IMPORT_PAGES_VERSION && isLimit(bytes) && isLimit(refs);
+    return {
+      format,
+      pages: { objects: rows },
+      ...(takes && isLimit(nodes) ? { imports: { limits: { bytes, rows, refs }, nodes } } : {}),
+    };
   } catch {
     return { format: SITE_BUNDLE_FORMAT };
   }
 }
 
-/**
- * A bootstrap PUT refused because the deployment already has this site (SyncConflictError), or
- * got it while the push was applied (`site_changed`: a bootstrap only writes where no node was).
- */
-const alreadyHasSite = (status: number, body: string) =>
-  status === 409 &&
-  ((body.includes('"error":"conflict"') && body.includes("already has site")) ||
-    siteChanged(body) !== undefined);
+/** Said when a deployment that takes a site in one piece only did not manage it. */
+const UPDATE =
+  "This deployment takes a site in one piece, which fails for a large one. Update it with `cloudhal deploy`, then push again: a newer one takes it in pages.";
 
-/** The message of a `409 site_changed` body (RFC-0063 §1); undefined for any other. */
-function siteChanged(body: string): string | undefined {
-  if (!body.includes('"error":"site_changed"')) return undefined;
-  const details = (JSON.parse(body) as { details?: { nodes?: string[]; total?: number } }).details;
-  const nodes = details?.nodes ?? [];
-  const total = details?.total ?? nodes.length;
-  const shown = nodes.length ? ` (${nodes.slice(0, 5).join(", ")}${total > 5 ? ", …" : ""})` : "";
-  return `the site was edited on the deployment while the push was being applied: ${total} node(s) changed${shown}. None of its content was overwritten.\nRun \`cloudhal pull\` to bring those edits here first, or \`cloudhal push --replace\` again to overwrite them.`;
+/** The whole site in one request: what a deployment from before the pages takes. */
+async function pushBundle(
+  to: Deployed,
+  local: LocalStore,
+  o: PushOptions & { format: SiteBundleFormat; log: (line: string) => void },
+): Promise<string> {
+  const bundle = await exportSite(local, to.siteId, { format: o.format });
+  await uploadMedia(to, { local, media: bundle.media ?? [], log: o.log });
+  const url = new URL("bundle", to.url);
+  url.searchParams.set("mode", o.replace ? "replace" : "bootstrap");
+  if (o.cancelSchedules) url.searchParams.set("cancelSchedules", "1");
+  const res = await to.fetch(url, {
+    method: "PUT",
+    headers: { ...to.auth, "content-type": "application/json" },
+    body: JSON.stringify(bundle),
+  });
+  const body = await res.text();
+  if (res.ok) return body;
+  const refused = new PushRefusedError(res.status, body);
+  throw res.status >= 500 || res.status === 413
+    ? new Error(`${refused.message}\n${UPDATE}`)
+    : refused;
 }
 
+type PushOptions = SyncOptions & { readonly ifAbsent?: boolean };
+
 export async function pushSite(
-  options: SyncOptions & { ifAbsent?: boolean },
+  options: PushOptions,
 ): Promise<{ pushed: boolean; message: string }> {
   const log = options.log ?? (() => {});
   const { cfg, url, token, fetch: f } = await target(options);
+  const { siteId } = cfg;
   const auth = { authorization: `Bearer ${token}` };
   const keepDeployed = () => {
     log(
@@ -190,73 +216,35 @@ export async function pushSite(
     );
     return { pushed: false, message: "already deployed" };
   };
-  if (options.ifAbsent && (await deploymentHasSite(f, url, { auth, siteId: cfg.siteId })))
-    return keepDeployed();
-  const { format } = await syncFeatures(f, url, auth);
+  const hasSite = () => deploymentHasSite(f, url, { auth, siteId });
+  if (options.ifAbsent && (await hasSite())) return keepDeployed();
+  const { format, imports, failed } = await syncFeatures(f, url, auth);
+  // Not a deployment that takes bundles only, so not one to send the whole site to at once.
+  if (failed !== undefined)
+    throw new Error(
+      `asking the deployment how it takes a site failed ${failed}; nothing was pushed`,
+    );
+  const there = imports && !options.ifAbsent ? await hasSite() : false;
+  const to: Deployed = { siteId, url: new URL("./", url), auth, fetch: f };
   const local = await openLocalStore(path.join(options.projectDir, cfg.dataDir));
-  let bundle: SiteBundle;
   try {
-    bundle = await exportSite(local, cfg.siteId, { format });
-    // Media bytes first (RFC-0004 §4.7): the deployment refuses a bundle whose media it lacks.
-    let uploaded = 0;
-    for (const m of bundle.media ?? []) {
-      const mediaUrl = new URL(`/api/admin/sites/${cfg.siteId}/media/${m.sha256}`, url);
-      const head = await f(mediaUrl, { method: "HEAD", headers: auth });
-      if (head.status === 200) continue;
-      const bytes = await local.blobs.get(mediaBlobKey(cfg.siteId, m.sha256));
-      if (!bytes)
-        throw new Error(`local media ${m.sha256} is missing; run \`cloudhal media verify\``);
-      const put = await f(mediaUrl, {
-        method: "PUT",
-        headers: { ...auth, "content-type": "application/octet-stream" },
-        body: bytes,
-      });
-      if (!put.ok)
-        throw new Error(`uploading media failed (${put.status}): ${brief(await put.text())}`);
-      uploaded++;
-    }
-    if (uploaded) log(`media: ${uploaded} file(s) uploaded`);
+    const message = imports
+      ? await pushInPages({
+          ...{ to, local, features: imports, there, log },
+          replace: options.replace === true,
+          cancelSchedules: options.cancelSchedules === true,
+        })
+      : await pushBundle(to, local, { ...options, format, log });
+    log(`pushed: ${message}`);
+    return { pushed: true, message };
+  } catch (e) {
+    if (!(e instanceof PushRefusedError)) throw e;
+    // The probe said absent, yet the site is there (it arrived between the two): same outcome.
+    if (options.ifAbsent && !options.replace && alreadyHasSite(e)) return keepDeployed();
+    throw explained(e);
   } finally {
     await local.close();
   }
-  url.searchParams.set("mode", options.replace ? "replace" : "bootstrap");
-  if (options.cancelSchedules) url.searchParams.set("cancelSchedules", "1");
-  const res = await f(url, {
-    method: "PUT",
-    headers: { ...auth, "content-type": "application/json" },
-    body: JSON.stringify(bundle),
-  });
-  const body = await res.text();
-  // The probe said absent, yet the site is there (it arrived between the two): same outcome.
-  if (options.ifAbsent && !options.replace && alreadyHasSite(res.status, body))
-    return keepDeployed();
-  if (res.status === 409 && /"error":"schedules_(pending|running)"/.test(body)) {
-    const parsed = JSON.parse(body) as {
-      error: string;
-      message: string;
-      details?: { releases?: { id: string; state: string; executeAt?: string; title?: string }[] };
-    };
-    const list = (parsed.details?.releases ?? [])
-      .map(
-        (r) =>
-          `  ${r.id} ${r.state}${r.executeAt ? ` at ${r.executeAt}` : ""}${r.title ? ` — ${r.title}` : ""}`,
-      )
-      .join("\n");
-    throw new Error(
-      parsed.error === "schedules_running"
-        ? `${parsed.message}`
-        : `the deployment has open releases; a push replaces the graph their pinned versions point into:\n${list}\nCancel them in Studio, or push with --cancel-schedules.`,
-    );
-  }
-  const changed = res.status === 409 ? siteChanged(body) : undefined;
-  if (changed) throw new Error(changed);
-  if (res.status === 409)
-    throw new Error(
-      `the deployment has diverged from your local copy: ${brief(body)}\nRun \`cloudhal pull\` first, or \`cloudhal push --replace\` to overwrite.`,
-    );
-  if (!res.ok) throw new Error(`push failed (${res.status}): ${brief(body)}`);
-  log(`pushed: ${body}`);
-  return { pushed: true, message: body };
 }
 
 /**

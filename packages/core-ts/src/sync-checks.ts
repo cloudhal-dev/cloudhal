@@ -252,7 +252,14 @@ function assertDistinctRows(bundle: SiteBundleV1): void {
  * none of the bundle's may be another site's in the target. Ids go 500 to a query, as one JSON
  * parameter.
  */
-export async function assertIdsFree(to: StoragePair, bundle: SiteBundleV1): Promise<void> {
+export async function assertIdsFree(
+  to: StoragePair,
+  bundle: {
+    readonly siteId: string;
+    readonly nodes: readonly { id: string }[];
+    readonly snapshots: readonly { id: string }[];
+  },
+): Promise<void> {
   const tables = [
     ["nodes", "node", bundle.nodes],
     ["snapshots", "snapshot", bundle.snapshots],
@@ -365,7 +372,7 @@ export async function checkBundle(
  * `missing_media`. The target must then hold every listed content that is not taken down
  * (`planImport`).
  */
-export function listedMedia(bundle: SiteBundleV1): {
+export function listedMedia(bundle: Pick<SiteBundleV1, "nodes" | "media" | "purged">): {
   listed: BundleMedia[];
   purged: ReadonlySet<string>;
 } {

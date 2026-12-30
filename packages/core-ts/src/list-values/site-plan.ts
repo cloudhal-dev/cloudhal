@@ -46,12 +46,25 @@ export async function importListStatements(
 ): Promise<SqlStatement[]> {
   const row = rows.find((n) => n.kind === "site" && n.id === siteId);
   const site = row ? (JSON.parse(row.body) as SiteFields) : undefined;
+  return siteListReset(siteId, site, {
+    at,
+    empty: (collection) =>
+      !rows.some((n) => n.kind === "contentEntry" && n.key.startsWith(`${collection}:`)),
+  });
+}
+
+/** {@link importListStatements} for `site`, a caller saying which collections hold no entry. */
+export async function siteListReset(
+  siteId: string,
+  site: SiteFields | undefined,
+  o: { readonly at: string; readonly empty: (collection: string) => boolean },
+): Promise<SqlStatement[]> {
   const listed: ImportedList[] = [];
   for (const collection of site ? listedCollections(site) : [])
     listed.push({
       collection,
       fingerprint: await listFingerprint(site as SiteFields, collection),
-      empty: !rows.some((n) => n.kind === "contentEntry" && n.key.startsWith(`${collection}:`)),
+      empty: o.empty(collection),
     });
-  return importResetStatements(siteId, listed, at);
+  return importResetStatements(siteId, listed, o.at);
 }

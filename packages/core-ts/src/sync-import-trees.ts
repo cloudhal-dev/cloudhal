@@ -85,7 +85,11 @@ async function bodySizes(
   return sizes;
 }
 
-function insertRow(row: SnapshotRow, header: SnapshotHeader, tree: TreeColumns): SqlStatement {
+export function insertRow(
+  row: SnapshotRow,
+  header: SnapshotHeader,
+  tree: TreeColumns,
+): SqlStatement {
   return {
     sql: `INSERT INTO snapshots (id, site_id, parent_id, site_rev, body, created_at, ${TREE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
@@ -101,7 +105,11 @@ function insertRow(row: SnapshotRow, header: SnapshotHeader, tree: TreeColumns):
 }
 
 /** The target's folded row `row.id` with its nodes again, and marked live so it stays that way. */
-function restoreRow(row: SnapshotRow, header: SnapshotHeader, tree: TreeColumns): SqlStatement {
+export function restoreRow(
+  row: SnapshotRow,
+  header: SnapshotHeader,
+  tree: TreeColumns,
+): SqlStatement {
   return {
     sql: "UPDATE snapshots SET body = ?, root = ?, tree = ?, node_count = ?, body_bytes = ?, published = 1 WHERE id = ? AND site_id = ? AND squashed_into IS NOT NULL",
     params: [snapshotBody(header, tree), ...treeParams(tree), row.id, row.site_id],
@@ -127,7 +135,7 @@ export async function foldedPointer(
 }
 
 /** The trees of one import's snapshots, and the records they reach, each written once. */
-class ImportTrees {
+export class ImportTrees {
   readonly #sizes: ReadonlyMap<string, number>;
   /** The bundle's records as this store writes them, by the bundle's hash. */
   readonly #sized = new Map<string, TreePart>();

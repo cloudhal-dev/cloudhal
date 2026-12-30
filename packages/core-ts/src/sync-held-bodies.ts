@@ -25,7 +25,7 @@ export function parseBody(hash: string, text: string): unknown {
 }
 
 /** The hashes of the `refs` that a snapshot of the target already recorded, as the same node. */
-async function recorded(
+export async function recorded(
   sql: SqlDriver,
   siteId: string,
   refs: readonly NodeRef[],
