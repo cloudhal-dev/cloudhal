@@ -192,6 +192,34 @@ A repeated commit with the same id answers the stored result, so a lost answer d
 
 Only the commit has to be atomic, and it is one `batch()`; there is no interactive transaction.
 
+**Built** (phase 4, #986): `core-ts/src/import-pages/` (`siteImports` is the server's side, `pushPages` the CLI's), `api/src/routes/admin/import.ts` and `cli/src/commands/push-pages.ts`. Where it differs from §3 and §4, or says more:
+
+- **`base_hash` is what the push read**, not what the server finds when the node is staged. So an edit made between the CLI's reading and the staging is found too. An import that is started again after `import_expired` still compares with that first reading.
+- **Which site a commit fits.** Its guard also asks that the site's node is the one the commit looked at a moment before, and that every entry of a collection whose fields change is staged. Those entries count towards the 10,000.
+- **The server merges the publish pointer** and goes on inside the same commit request, up to five times. The CLI does not commit again.
+- **Creating or deleting a page changes the site's node** (`pageIds`). Such a push therefore meets an edit of the site's settings made meanwhile as `site_changed`. A publish does not count: only the pointer moved.
+- **`site_imports` has a `plan` column**: the project row, the takedowns and what the site's node was, until the commit. An import takes at most 300 new takedowns.
+- **`start` also answers the hash of the site's node**, and refuses at once when a release is open and `cancelSchedules` is not set, so that nothing is sent in vain. The commit looks again, and only it cancels.
+- **`nodes` says how many follow** (`total`), so too many are refused with the first page. The CLI refuses them before it sends any history.
+- **`missing` takes a body as its ref**, and also answers the sizes that differ from the ref's, the bodies it did not get to in this request, and the snapshots the site has folded. A body that exists only under the old global key is sent again.
+- **Abandoned imports of other sites** go with the next import of any site once their hour is over. A site whose first push stopped has no nodes, so no sweep would come by it.
+- **An hour that ran out with nobody taking the site** between the commit's look and its batch does not stop the commit: the hold is still its own, so no sweep ran.
+- **List values** of the collections an import touches are built again after the commit, with a budget; listings scan until then.
+- **A request holds at most 8 MB**, for the one row that is larger than a page.
+
+*Measured* with the counting store (pages of 12,000 bytes, 20 rows and 200 names), the most any request took. Calls count each statement of a batch and each blob:
+
+| Request | Calls | Largest result, 1,500 nodes and 5 snapshots | 3,000 nodes and 10 snapshots |
+|---|---|---|---|
+| `start` | 11 | 855 bytes | 855 bytes |
+| `missing` | 27 | 12,800 bytes | 12,800 bytes |
+| `objects` | 25 | 397 bytes | 397 bytes |
+| `nodes` | 11 | 855 bytes | 855 bytes |
+| `snapshots` | 9 | 27,148 bytes | 27,254 bytes |
+| `commit` | 28 | 855 bytes | 855 bytes |
+
+With the real page sizes (200 rows), measured on a small site with 230 snapshots: `missing` 207 calls, `objects` 205, `snapshots` 406, the others as above. These three grow with the rows of a page, never with the site.
+
 ### 5. Limits
 
 - **Workers Free:** a page may still pass 10 ms of CPU (#922). Rows written, calculated from the indexes: a first push of the long site costs ≈70 rows per node, so ≈1,400 nodes use the day's 100,000. Running it again the next day continues. Later pushes write only what changed.
@@ -211,13 +239,14 @@ Only the commit has to be atomic, and it is one `batch()`; there is no interacti
 ## Compatibility & migration
 
 - **Archives and bundles:** `cloudhal.site-archive@1`/`@2` and `cloudhal.site-bundle@1`/`@2` keep their format and their readers. No contract changes.
-- **Negotiation:** `GET /api/admin/features` gains `sync: {version: 1, pageBytes, pageRows}`.
+- **Negotiation:** `GET /api/admin/features` gains `sync: {version: 1, pageBytes, pageRows}`, and since phase 4 `sync.imports: {version: 1, refs, nodes}` in it: the deployment takes imports in pages, how many names one `missing` may have, and how many nodes one import may change. When the features answer fails (anything but a `404`), a push stops instead of sending the bundle.
 
 | CLI | Worker | What happens |
 |---|---|---|
 | New | New | Pages |
 | New | Old | No `sync` in the answer: today's bundle. If the Worker cannot do it, the CLI says to update the deployment |
-| Old | New | The bundle routes stay. A site they cannot carry gets `413 site_too_large` on a pull, decided from row counts and lengths before reading, naming the CLI version to install. Old CLIs already print a refusal's message. A push keeps today's limits until phase 4 |
+| Old | New | The bundle routes stay. A site they cannot carry gets `413 site_too_large` on a pull, decided from row counts and lengths before reading, naming the CLI version to install. Old CLIs already print a refusal's message. An old CLI's push still sends the bundle, with today's limits, and ends a push in pages that runs beside it |
+| New | Phase 2 or 3 | Pull in pages; no `sync.imports`, so push sends the bundle |
 
 - **Self-host** runs the same Workers, so it gets the same routes and migration at its next start. It runs the same Cloudflare entry too, which sets the `413`, so the image's config switches it off (`CLOUDHAL_BUNDLE_LIMIT=off`). Pages also pass nginx's default [1 MB body limit](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size), which refuses a larger push today.
 - **The `413` refuses only what is certain to fail**, by lower bounds (`core-ts/src/export-pages/bundle-limit.ts`): more than 50 MB of nodes or of snapshot rows, a snapshot of more than 10,000 nodes, or 128 MB of nodes and history. A site just under them can still break the Worker as before; there a newer CLI helps too.

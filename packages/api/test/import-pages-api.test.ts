@@ -203,6 +203,21 @@ describe("an import in pages (RFC-0063 §3)", () => {
     });
   });
 
+  it("a database that fails for a moment is no bad request", async () => {
+    const { to, call, imports } = await world();
+    const { id } = await imports().start("bootstrap");
+    for (const message of ["Network connection lost.", "D1 DB is overloaded."]) {
+      const { batch } = to.sql;
+      to.sql.batch = async () => {
+        throw new Error(message);
+      };
+      const res = await call("PUT", `/${id}/objects`, {});
+      to.sql.batch = batch;
+      expect(res.status, message).toBeGreaterThanOrEqual(500);
+    }
+    expect((await call("PUT", `/${id}/objects`, {})).status).toBe(200);
+  });
+
   it("a sweep at work answers 409 gc_in_progress", async () => {
     const { to, siteId, call, push } = await world();
     await push();
