@@ -84,6 +84,8 @@ export {
 export * from "./entry-record.ts";
 export * from "./errors.ts";
 export { advancesDerivedGate, expiringEntries, type GateSide } from "./expiring-entries.ts";
+// RFC-0063 §2 (#979): a site read in pages (`/api/admin/sites/:id/export`, `cloudhal pull`).
+export * from "./export-pages/index.ts";
 export * from "./fields-operations/index.ts";
 export * from "./filter.ts";
 export {
