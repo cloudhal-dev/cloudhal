@@ -1,5 +1,30 @@
 # @cloudhal/cli
 
+## 0.21.1
+
+### Patch Changes
+
+- dfaa3c2: Article dates show the day in the site's time zone (Site settings), and in UTC when none is set. They showed the day of the machine that rendered the page: a post published late in the evening could read November 24 on the live site and November 25 from `cloudhal build`. On a live site with a time zone, dates of posts published near midnight can move by a day.
+  
+  New for themes: `formatEntryDate(iso, locale, media?.timeZone)` in `@cloudhal/astro-renderer/kit`. An existing site keeps its own `Article.astro`, `EntryList.astro` and `Search.astro` until it takes the new ones (`cloudhal upgrade --files`) or replaces `toLocaleDateString` there by hand; `Search.astro` reads the zone from `view?.media.timeZone`. A site with its own `src/pages/[...path].astro` also sets `timeZone: site.timeZone` in the `MediaContext` it builds there, and passes `media` to its `Search`.
+- 5e1cc8c: `cloudhal pull` works where nobody holds the deployment token, such as a site that Workers Builds deploys (RFC-0064). In a terminal it opens Studio, where the site's Owner approves the copy; the command then reads that one site and nothing else, and its access ends with the copy. `--approve` always asks. In a fresh clone the address comes from `domains.studio` in `cloudhal.json`, or from `--admin-url`. The deployment needs 0.21.0 or later.
+- Updated dependencies [dfaa3c2]
+- Updated dependencies [3de0bd3]
+- Updated dependencies [780fd09]
+  - @cloudhal/astro-renderer@0.21.1
+  - @cloudhal/api@0.21.1
+  - @cloudhal/cloudflare@0.21.1
+  - @cloudhal/mcp-server@0.21.1
+  - @cloudhal/agent-runtime@0.21.1
+  - @cloudhal/analytics@0.21.1
+  - @cloudhal/comments@0.21.1
+  - @cloudhal/core-contracts@0.21.1
+  - @cloudhal/core-ts@0.21.1
+  - @cloudhal/forms@0.21.1
+  - @cloudhal/release-verify@0.21.1
+  - @cloudhal/schedules@0.21.1
+  - @cloudhal/storage@0.21.1
+
 ## 0.21.0
 
 ### Patch Changes

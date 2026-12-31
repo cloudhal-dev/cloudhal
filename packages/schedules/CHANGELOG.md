@@ -1,5 +1,12 @@
 # @cloudhal/schedules
 
+## 0.21.1
+
+### Patch Changes
+
+- @cloudhal/core-contracts@0.21.1
+  - @cloudhal/storage@0.21.1
+
 ## 0.21.0
 
 ### Patch Changes
