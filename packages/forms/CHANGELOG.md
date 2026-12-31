@@ -1,5 +1,14 @@
 # @cloudhal/forms
 
+## 0.21.1
+
+### Patch Changes
+
+- @cloudhal/comments@0.21.1
+  - @cloudhal/core-contracts@0.21.1
+  - @cloudhal/core-ts@0.21.1
+  - @cloudhal/storage@0.21.1
+
 ## 0.21.0
 
 ### Patch Changes

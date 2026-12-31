@@ -1,5 +1,23 @@
 # @cloudhal/api
 
+## 0.21.1
+
+### Patch Changes
+
+- 780fd09: `ws` 8.23.4, past GHSA-w7p6-25gg-jppr (a peer could crash the process with timed frames). `cloudhal studio`, the only server that uses it, has the compression the published reproduction needs switched off.
+- Updated dependencies [dfaa3c2]
+- Updated dependencies [3de0bd3]
+  - @cloudhal/astro-renderer@0.21.1
+  - @cloudhal/mcp-server@0.21.1
+  - @cloudhal/agent-runtime@0.21.1
+  - @cloudhal/analytics@0.21.1
+  - @cloudhal/comments@0.21.1
+  - @cloudhal/core-contracts@0.21.1
+  - @cloudhal/core-ts@0.21.1
+  - @cloudhal/forms@0.21.1
+  - @cloudhal/schedules@0.21.1
+  - @cloudhal/storage@0.21.1
+
 ## 0.21.0
 
 ### Minor Changes
