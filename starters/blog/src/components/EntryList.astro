@@ -4,7 +4,7 @@
  * publication date and reading time (from the index on a large site, RFC-0059 §3: cards never read
  * an entry's body).
  */
-import { entryReadingMinutes } from "@cloudhal/astro-renderer/kit";
+import { entryReadingMinutes, formatEntryDate } from "@cloudhal/astro-renderer/kit";
 import { imageAttributes, type MediaContext } from "@cloudhal/astro-renderer/media";
 import { entryPath } from "@cloudhal/astro-renderer/routing";
 import type { ContentEntry } from "@cloudhal/core-contracts";
@@ -17,8 +17,7 @@ interface Props {
 }
 const { entries, locale, media } = Astro.props;
 const t = strings(locale);
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" });
+const date = (iso: string) => formatEntryDate(iso, locale, media?.timeZone);
 const cover = (e: ContentEntry) => {
   const asset = e.coverImage?.assetId ? media?.assets?.get(e.coverImage.assetId) : undefined;
   if (!asset || !e.coverImage) return undefined;

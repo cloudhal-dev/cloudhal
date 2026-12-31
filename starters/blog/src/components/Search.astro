@@ -7,17 +7,20 @@ import KitPagination from "@cloudhal/astro-renderer/components/KitPagination.ast
  * Pages, topics and authors are found too; a topic or author shows its taxonomy ("Category").
  * Rendered only by deployments that answer searches; the page is never cached and never indexed.
  */
+import { formatEntryDate } from "@cloudhal/astro-renderer/kit";
 import { type SearchView, searchPageHref, snippetHtml } from "@cloudhal/astro-renderer/search";
+import type { ThemeView } from "@cloudhal/astro-renderer/view";
 import type { ThemeStrings } from "../strings.ts";
 
 interface Props {
   search: SearchView;
   locale: string;
   t: ThemeStrings;
+  /** Every template gets it (RFC-0050 §6); here for the site's time zone. */
+  view?: ThemeView;
 }
-const { search, locale, t } = Astro.props;
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" });
+const { search, locale, t, view } = Astro.props;
+const date = (iso: string) => formatEntryDate(iso, locale, view?.media.timeZone);
 ---
 <section class="ch-search" aria-labelledby="ch-search-title">
   <h1 id="ch-search-title">{t.search}</h1>

@@ -8,7 +8,7 @@
  */
 import { Body, EntryFields } from "@cloudhal/astro-renderer/components";
 import type { RenderedFields } from "@cloudhal/astro-renderer/fields";
-import { articleCorrections, articleOutline } from "@cloudhal/astro-renderer/kit";
+import { articleCorrections, articleOutline, formatEntryDate } from "@cloudhal/astro-renderer/kit";
 import { entryArticleParts } from "@cloudhal/astro-renderer/markdown";
 import type { MediaContext } from "@cloudhal/astro-renderer/media";
 import type { EntryTaxonomy } from "@cloudhal/astro-renderer/taxonomy";
@@ -30,8 +30,7 @@ interface Props {
 const { entry, terms, locale, t, media, blocks, blockTypes, fields } = Astro.props;
 const parts = entryArticleParts(entry, locale, media);
 const outline = articleOutline(entry);
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" });
+const date = (iso: string) => formatEntryDate(iso, locale, media?.timeZone);
 const published = entry.publishedAt ?? undefined;
 const corrections = articleCorrections(entry);
 const newest = corrections.items[0];
