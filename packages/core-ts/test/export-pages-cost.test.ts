@@ -35,7 +35,10 @@ const SIZES = [
   { nodes: 3_000, snapshots: 10 },
 ] as const;
 
-type Seen = { max: Record<PageCall, RequestCost>; requests: number };
+/** `objects.ts` reads this many bodies at once: a whole group may be past the page's end. */
+const AT_ONCE = 6;
+
+type Seen = { max: Record<PageCall, RequestCost>; requests: number; body: number };
 
 function costSuite(label: string, factory: StoreFactory): void {
   describe(`what a page costs (#979): ${label}`, () => {
@@ -65,7 +68,8 @@ function costSuite(label: string, factory: StoreFactory): void {
         const result = await pull(to, pages, { siteId: site.id, objects: LIMITS.rows });
         expect(result.nodes.inserted).toBe(bundle.nodes.length);
         expect(result.snapshots).toBe(size.snapshots);
-        seen.push({ max: { ...max }, requests: requests() });
+        const body = Math.max(...bundle.nodes.map((n) => Buffer.byteLength(n.body)));
+        seen.push({ max: { ...max }, requests: requests(), body });
         // Today's bundle still carries this site, so nothing refuses it; a Free Worker's calls would.
         const refused = (limits?: BundleLimits) =>
           bundleOverLimit(sql, site.id, "cloudhal.site-bundle@1", limits);
@@ -103,11 +107,12 @@ function costSuite(label: string, factory: StoreFactory): void {
       }
       expect(large.max.nodes.held).toBeLessThan(LIMITS.bytes * 1.2);
       // Which bodies share a request is chance (they come by hash), so the two sites are held to the
-      // limit and not to each other: the answer fills it, and the body that did not fit is held too.
-      for (const { max } of [small, large]) {
+      // limit and not to each other: the answer fills it, and the bodies read with the last one that
+      // fitted are held too.
+      for (const { max, body } of [small, large]) {
         expect(max.objects.largest).toBeGreaterThan(LIMITS.bytes * 0.9);
         expect(max.objects.largest).toBeLessThanOrEqual(LIMITS.bytes);
-        expect(max.objects.held).toBeLessThan(LIMITS.bytes * 1.2);
+        expect(max.objects.held).toBeLessThan(LIMITS.bytes * 1.1 + AT_ONCE * body);
       }
       // One row, larger than the page: a header with a full tree.
       expect(large.max.snapshots.held).toBeLessThan(25_000);

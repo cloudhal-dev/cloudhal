@@ -289,13 +289,14 @@ describe("importSite by tree record writes what it wrote before", () => {
 
   it("with a bucket that is split, changes, and is one again", { timeout: 120_000 }, async () => {
     const { siteId } = await site(from, 1);
-    // Redirects whose ids all fall in one bucket: 4,097 of them split it.
-    const own = [];
-    for (let i = 0; own.length < 4_097; i++) {
-      const id = `redir_page${String(i).padStart(8, "0")}`;
-      if (createHash("sha256").update(id).digest("hex").startsWith("7a")) own.push(i);
-    }
     const bundle = await v2(from, siteId);
+    const inBucket = (id: string) => createHash("sha256").update(id).digest("hex").startsWith("7a");
+    // Redirects whose ids all fall in one bucket: 4,097 nodes split it. The site's own ids are
+    // random, so now and then one of them is in there too.
+    const theirs = bundle.nodes.filter((n) => inBucket(n.id)).length;
+    const own: number[] = [];
+    for (let i = 0; own.length < 4_097 - theirs; i++)
+      if (inBucket(`redir_page${String(i).padStart(8, "0")}`)) own.push(i);
     for (const i of own) bundle.nodes.push(await redirectRow(siteId, i));
     await importSite(from, bundle, { mode: "replace" });
     const snapshot = () => from.store.createSnapshot(siteId, { actor, reason: "manual" });
