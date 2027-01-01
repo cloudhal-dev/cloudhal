@@ -218,7 +218,10 @@ describe("whole-site reads come in pages (#907)", () => {
 
   it("a write between the reads every time: the one consistent read is the last resort", async () => {
     const { sql, store, site } = await siteWith(2 * BODIES_PER_READ);
-    let page = (await store.listPages(site.id)).at(-1) as Page;
+    // A cloned page by its path: whether the seed's come before or after the clones in time
+    // depends on today's date, and a marked seed page's body comes with the refs.
+    const clones = (await store.listPages(site.id)).filter((p) => p.path.startsWith("/large-"));
+    let page = clones.at(-1) as Page;
     let n = 0;
     let reads = 0;
     sql.reset();
