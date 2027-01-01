@@ -11,7 +11,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/studio-live-dark.webp">
-  <img alt="Cloudhal Studio with a draft article open beside its preview. The Live activity panel lists two agents at work on it: Claude is explaining the array in plain words, a fact checker is checking the alert counts. Each run has Review run and Stop buttons, each claim a Take over button." src=".github/assets/readme/studio-live-light.webp" width="1440" height="900">
+  <img alt="Cloudhal Studio with a draft article open beside its preview. The Live activity panel lists two agents at work on it: Claude is explaining the array in plain words, a fact checker is checking the alert counts. Each run has Review run and Stop buttons, each claim a Take over button." src=".github/assets/readme/studio-live-light.webp">
 </picture>
 
 <sub>Two agents on one draft in Studio. You see what each is doing, and can review it, take over or stop it. (A demo site with invented content.)</sub>
@@ -54,7 +54,7 @@ Ask your agent: *"Write a launch post about our new product, show me a preview, 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/studio-approvals-dark.webp">
-  <img alt="The Approvals page in Studio. Claude asks to publish the site with one changed article, and the request waits with a Deny and an Approve button." src=".github/assets/readme/studio-approvals-light.webp" width="1440" height="720">
+  <img alt="The Approvals page in Studio. Claude asks to publish the site with one changed article, and the request waits with a Deny and an Approve button." src=".github/assets/readme/studio-approvals-light.webp">
 </picture>
 
 ```bash
@@ -84,7 +84,7 @@ Changed your mind after publishing? Compare a snapshot with the one before it or
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/studio-snapshots-dark.webp">
-  <img alt="The Snapshots page in Studio: a list of versions by Claude and by Mara Lindqvist, one of them marked Live, with Compare and Roll back buttons." src=".github/assets/readme/studio-snapshots-light.webp" width="1440" height="720">
+  <img alt="The Snapshots page in Studio: a list of versions by Claude and by Mara Lindqvist, one of them marked Live, with Compare and Roll back buttons." src=".github/assets/readme/studio-snapshots-light.webp">
 </picture>
 
 ## Contributors (today)
